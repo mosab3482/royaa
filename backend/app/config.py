@@ -8,25 +8,68 @@ class Settings(BaseSettings):
     # Groq AI
     GROQ_API_KEY: str = ""
 
-    # IMAP (reading emails)
-    IMAP_HOST: str = "imap.gmail.com"
-    IMAP_PORT: int = 993
-    IMAP_USER: str = ""
-    IMAP_PASSWORD: str = ""
-
-    # SMTP (sending emails)
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 465
-    SMTP_USER: str = ""
-    SMTP_PASSWORD: str = ""
-
     # Polling interval in seconds
     POLL_INTERVAL: int = 60
 
-    # Company info
-    COMPANY_NAME: str = "OdaTech Solutions"
-    COMPANY_SIGNATURE_EN: str = "Best regards,\nOdaTech Solutions Support Team\nsupport@odatech.com"
-    COMPANY_SIGNATURE_AR: str = "مع أطيب التحيات،\nفريق دعم OdaTech Solutions\nsupport@odatech.com"
+    # JWT secrets
+    SECRET_KEY: str = "changeme-company-secret-key-min-32-chars"
+    ADMIN_SECRET_KEY: str = "changeme-admin-secret-key-min-32-chars"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_DAYS: int = 7
+
+    # Fernet encryption key for IMAP/SMTP passwords
+    ENCRYPTION_KEY: str = ""  # base64-encoded 32-byte key
+
+    # PayPal
+    PAYPAL_CLIENT_ID: str = ""
+    PAYPAL_CLIENT_SECRET: str = ""
+    PAYPAL_MODE: str = "sandbox"  # sandbox or live
+    # PayPal recurring billing plan IDs (for auto-renewal subscriptions)
+    # Create these at: developer.paypal.com → My Apps → Sandbox → Products → Plans
+    PAYPAL_PLAN_BASIC: str = ""   # monthly recurring plan ID for Basic ($29/mo)
+    PAYPAL_PLAN_PRO: str = ""     # monthly recurring plan ID for Pro ($79/mo)
+
+    # Stripe (for card payments with auto-renewal)
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_PUBLISHABLE_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    # Create these in Stripe dashboard → Products → Prices
+    STRIPE_PRICE_BASIC: str = ""   # monthly recurring price ID for Basic plan
+    STRIPE_PRICE_PRO: str = ""     # monthly recurring price ID for Pro plan
+
+    # System SMTP (for sending trial warning emails)
+    SYSTEM_SMTP_HOST: str = "smtp.gmail.com"
+    SYSTEM_SMTP_PORT: int = 465
+    SYSTEM_SMTP_USER: str = ""
+    SYSTEM_SMTP_PASSWORD: str = ""
+
+    # Frontend URL for CORS
+    FRONTEND_URL: str = "http://localhost:80"
+
+    # ── OAuth 2.0 for email providers ──────────────────────────────────────
+    # Google (Gmail) — https://console.cloud.google.com/
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+
+    # Microsoft (Outlook/Hotmail) — https://portal.azure.com/
+    MICROSOFT_CLIENT_ID: str = ""
+    MICROSOFT_CLIENT_SECRET: str = ""
+    MICROSOFT_TENANT: str = "common"  # "common" allows personal + work accounts
+
+    # Yahoo Mail — https://developer.yahoo.com/
+    YAHOO_CLIENT_ID: str = ""
+    YAHOO_CLIENT_SECRET: str = ""
+
+    # OAuth redirect base URL (PRODUCTION ONLY)
+    # Set to your public domain, e.g. https://royaa.site
+    # This overrides the auto-detected callback URL.
+    # Must match EXACTLY what is registered in Azure Portal / Google Cloud Console.
+    # Leave empty in development (auto-detection handles localhost).
+    OAUTH_REDIRECT_BASE: str = ""
+
+    # File upload limits
+    MAX_FILE_SIZE_MB: int = 5
+    MAX_FILES_PER_COMPANY: int = 10
 
     class Config:
         env_file = ".env"

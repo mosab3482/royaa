@@ -1,0 +1,58 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: mailai_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: mailai
+      POSTGRES_USER: mailai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - mailai_net
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mailai_api
+    restart: always
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://mailai:${POSTGRES_PASSWORD:-CHANGE_ME}@postgres:5432/mailai
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - mailai_net
+
+  frontend:
+    image: nginx:alpine
+    container_name: mailai_frontend
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./frontend-react/dist:/usr/share/nginx/html:ro
+      - ./nginx.production.conf:/etc/nginx/conf.d/default.conf
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - api
+    networks:
+      - mailai_net
+
+volumes:
+  postgres_data:
+
+networks:
+  mailai_net:
+    driver: bridge

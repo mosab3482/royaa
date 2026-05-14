@@ -1,155 +1,211 @@
-# MailAI — AI-Powered Email Auto-Responder
-### Powered by OdaTech Solutions
+# MailAI SaaS — Complete Setup Guide
 
-> A production-ready email automation system using FastAPI, Groq AI (llama3-70b), PostgreSQL, and Docker — with a professional bilingual dashboard (Arabic/English).
+## ✅ Current Status: FULLY OPERATIONAL
 
----
-
-## Features
-
-- 📥 **IMAP inbox polling** — reads new emails automatically every 60 seconds
-- 🤖 **AI classification** — categorizes each email: Support, Complaint, Inquiry, Sales, Spam
-- 🌐 **Bilingual** — auto-detects Arabic or English and replies in the same language
-- 📤 **Auto-reply via SMTP** — sends professional replies as OdaTech Solutions
-- 📊 **Enterprise dashboard** — dark-theme UI with stats, charts, filters, and RTL support
-- ✏️ **Manual override** — edit AI reply before sending
-- 🐳 **One-command Docker setup**
+All services are running. Last verified: 2026-05-09
 
 ---
 
-## Quick Start
+## 🏗️ Architecture
 
-### 1. Prerequisites
-- Docker & Docker Compose installed
-- A Gmail account with [App Password](https://myaccount.google.com/apppasswords) enabled
-  - Enable 2FA first → then generate an App Password for "Mail"
-- A free [Groq API key](https://console.groq.com)
+```
+┌─────────────────────────────────────────────────────┐
+│                      NGINX :80                       │
+│              (Frontend + API Proxy)                  │
+└──────────────┬──────────────────────────────────────┘
+               │
+    ┌──────────┴──────────┐
+    │                     │
+┌───▼──────┐      ┌───────▼────────┐     ┌────────────┐
+│ Frontend │      │  FastAPI :8000 │────►│ PostgreSQL │
+│  (HTML)  │      │   (API + AI)   │     │  :5432     │
+└──────────┘      └───────┬────────┘     └────────────┘
+                          │
+                  ┌───────▼────────┐
+                  │  APScheduler   │
+                  │ (IMAP Polling  │
+                  │  Every 60s)    │
+                  └────────────────┘
+```
 
-### 2. Clone & Configure
+---
+
+## 🚀 Quick Start
 
 ```bash
-git clone <your-repo-url>
-cd Mail_AI
+# Start everything
+docker compose up -d --build
 
-# Copy and fill in your credentials
-cp .env.example .env
-nano .env   # or use any editor
+# Check status
+docker compose ps
+
+# View logs
+docker logs mailai_api -f
+
+# Health check
+curl http://localhost:8000/api/health
 ```
-
-Fill in `.env`:
-```env
-GROQ_API_KEY=gsk_your_key_here
-IMAP_USER=yourname@gmail.com
-IMAP_PASSWORD=xxxx xxxx xxxx xxxx   # Gmail App Password (16 chars)
-SMTP_USER=yourname@gmail.com
-SMTP_PASSWORD=xxxx xxxx xxxx xxxx
-```
-
-### 3. Run
-
-```bash
-docker-compose up --build
-```
-
-That's it! Services will start:
-| Service | URL |
-|---|---|
-| Dashboard | http://localhost |
-| API | http://localhost:8000 |
-| API Docs | http://localhost:8000/docs |
 
 ---
 
-## How It Works
+## 🔑 Environment Variables (.env)
 
-```
-New Email → IMAP fetch → Language detect → AI classify (Groq)
-         → AI generate reply (Groq) → SMTP send → Save to PostgreSQL → Dashboard
-```
-
-1. Every 60 seconds (configurable), the scheduler polls for UNSEEN emails
-2. Language is detected via Unicode range check + langdetect
-3. Groq's `llama3-70b-8192` classifies and generates a contextual reply
-4. Reply is sent as OdaTech Solutions with proper Arabic RTL formatting
-5. Everything is stored in PostgreSQL and shown on the dashboard
+| Variable | Status | Description |
+|---|---|---|
+| `GROQ_API_KEY` | ✅ Set | LLaMA 3.3 70B AI |
+| `ENCRYPTION_KEY` | ✅ Set | Fernet key for passwords |
+| `SECRET_KEY` | ✅ Set | JWT signing |
+| `GOOGLE_CLIENT_ID` | ✅ Set | Gmail OAuth |
+| `GOOGLE_CLIENT_SECRET` | ✅ Set | Gmail OAuth |
+| `MICROSOFT_CLIENT_ID` | ✅ Set | Outlook OAuth |
+| `MICROSOFT_CLIENT_SECRET` | ✅ Set | Outlook OAuth |
+| `PAYPAL_CLIENT_ID` | ✅ Set | PayPal Sandbox |
+| `PAYPAL_PLAN_BASIC` | ✅ Set | $29/mo plan |
+| `PAYPAL_PLAN_PRO` | ✅ Set | $79/mo plan |
+| `STRIPE_SECRET_KEY` | ✅ Set | Stripe test |
+| `STRIPE_PRICE_BASIC` | ✅ Set | $29/mo price |
+| `STRIPE_PRICE_PRO` | ✅ Set | $79/mo price |
+| `SYSTEM_SMTP_*` | ✅ Set | Verification emails |
+| `YAHOO_CLIENT_ID` | ❌ Empty | Yahoo OAuth (optional) |
+| `STRIPE_WEBHOOK_SECRET` | ❌ Empty | Add for production |
 
 ---
 
-## API Endpoints
+## 📡 Complete API Reference
 
+### Auth
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/emails` | List emails (filters: category, language, status) |
-| GET | `/api/emails/{id}` | Get email + reply |
-| PATCH | `/api/emails/{id}/reply` | Edit draft reply |
-| POST | `/api/emails/{id}/send` | Send reply manually |
-| GET | `/api/stats` | Dashboard statistics |
-| POST | `/api/process` | Manually trigger inbox poll |
-| GET | `/api/health` | Health check |
+| POST | `/api/auth/register` | Create account + send verification email |
+| POST | `/api/auth/login` | Login with email/password |
+| POST | `/api/auth/verify-email` | Verify OTP code |
+| POST | `/api/auth/resend-verification` | Resend OTP |
+| POST | `/api/auth/forgot-password` | Send reset link |
+| POST | `/api/auth/reset-password` | Reset with token |
+| GET | `/api/auth/me` | Get current company profile |
+
+### OAuth (Email Connection + Social Login)
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/oauth/providers` | List configured providers |
+| GET | `/api/oauth/{provider}/authorize` | Connect email (dashboard) |
+| GET | `/api/oauth/{provider}/authorize-social` | Social login (register page) |
+| GET | `/api/oauth/{provider}/callback` | OAuth callback handler |
+| DELETE | `/api/oauth/disconnect` | Disconnect email OAuth |
+
+### Dashboard & Inbox
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/dashboard/stats` | Full dashboard stats |
+| GET | `/api/emails` | List emails (paginated, filterable) |
+| GET | `/api/emails/{id}` | Get email + replies |
+| PATCH | `/api/emails/{id}/reply` | Update/edit reply |
+| POST | `/api/emails/{id}/send` | Send reply via SMTP |
+| POST | `/api/emails/{id}/escalate` | Escalate to human |
+| DELETE | `/api/emails/{id}` | Delete email |
+
+### Knowledge Base
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/knowledge-base` | List files + sizes |
+| POST | `/api/knowledge-base/upload` | Upload PDF/DOCX/XLSX/TXT |
+| GET | `/api/knowledge-base/{id}` | Get full file content |
+| DELETE | `/api/knowledge-base/{id}` | Delete file |
+
+### AI
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/ai/test-reply` | Test AI reply (onboarding) |
+| GET | `/api/ai/kb-debug` | Debug what AI sees from KB |
+| GET | `/api/ai/kb-preview` | Full KB text preview |
+
+### Settings
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/settings` | Get all settings |
+| PUT | `/api/settings/profile` | Update company profile |
+| PUT | `/api/settings/email-connection` | Save IMAP/SMTP (manual) |
+| POST | `/api/settings/test-connection` | Test IMAP connection |
+| PUT | `/api/settings/ai-config` | Update AI config |
+| POST | `/api/settings/complete-onboarding` | Mark onboarding done |
+
+### Billing
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/billing` | Get plan + payment history |
+| POST | `/api/billing/create-stripe-session` | Stripe checkout (auto-renewal) |
+| POST | `/api/billing/confirm-stripe-payment` | Confirm after redirect |
+| POST | `/api/billing/stripe-webhook` | Stripe renewal webhook |
+| POST | `/api/billing/create-paypal-subscription` | PayPal subscription |
+| POST | `/api/billing/activate-paypal-subscription` | Activate after approval |
+| POST | `/api/billing/paypal-webhook` | PayPal renewal webhook |
+
+### Notifications
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/notifications` | List notifications |
+| PATCH | `/api/notifications/read-all` | Mark all as read |
 
 ---
 
-## Database Schema
+## 🤖 AI Pipeline
 
-```sql
--- Incoming emails
-emails (id, message_id, sender, subject, body, language, category, status, received_at)
-
--- AI-generated replies
-replies (id, email_id, reply_body, sent_at, status)
-
--- Company configuration
-company_config (id, name, tone, signature, supported_languages)
+```
+New Email Arrives (via IMAP polling every 60s)
+         │
+         ▼
+ Detect Language (Arabic/English/French)
+         │
+         ▼
+ Load Company Knowledge Base (full text, up to 80k chars)
+         │
+         ▼
+ Generate Reply (LLaMA 3.3 70B via Groq API)
+   → Returns: reply text + confidence (0-100) + category
+         │
+         ▼
+ Apply Threshold Logic:
+   confidence ≥ threshold (80%) → Auto-send via SMTP
+   confidence 40-79% → Hold for human review
+   confidence < 40% → Escalate
 ```
 
 ---
 
-## Dashboard Features
+## 📧 Email Connection Methods
 
-- **Stats bar** — total emails, replied, pending, reply rate
-- **Doughnut chart** — category breakdown
-- **Inbox table** — filterable by category, language, and status
-- **Email drawer** — original email + editable AI reply side-by-side
-- **Language toggle** — EN ↔ AR with full RTL layout
+### Method 1: OAuth (Recommended — No password stored)
+- Gmail → Connect Gmail button → Google OAuth → XOAUTH2 IMAP/SMTP
+- Outlook → Connect Outlook → Microsoft OAuth → XOAUTH2 IMAP/SMTP
+- Tokens are encrypted and stored in DB; refresh automatically
 
----
-
-## Tech Stack
-
-| Layer | Tech |
-|---|---|
-| Backend | Python 3.11 + FastAPI |
-| AI | Groq API — llama3-70b-8192 |
-| Database | PostgreSQL 15 |
-| Email | imaplib + smtplib |
-| Scheduler | APScheduler |
-| Frontend | Vanilla HTML/CSS/JS + Chart.js |
-| Container | Docker + Docker Compose |
-| Proxy | Nginx |
+### Method 2: Manual (App Passwords)
+- Gmail: Enable 2FA → Generate App Password → Enter in settings
+- Yahoo: Account Security → App Passwords → Generate
+- Any IMAP server: Enter host/user/password directly
 
 ---
 
-## Configuration
+## 💳 Billing Plans
 
-| Variable | Description |
-|---|---|
-| `GROQ_API_KEY` | Groq API key |
-| `IMAP_HOST` | IMAP server (default: imap.gmail.com) |
-| `IMAP_USER` | Email address |
-| `IMAP_PASSWORD` | Gmail App Password |
-| `SMTP_HOST` | SMTP server (default: smtp.gmail.com) |
-| `SMTP_PORT` | 465 for SSL |
-| `POLL_INTERVAL` | Seconds between inbox checks (default: 60) |
+| Plan | Price | Emails/Month | KB Files |
+|---|---|---|---|
+| Free Trial | $0 / 14 days | 100 | 1 |
+| Basic | $29/month | 500 | 10 |
+| Pro | $79/month | Unlimited | Unlimited |
 
----
-
-## Stopping the project
-
-```bash
-docker-compose down          # stop containers
-docker-compose down -v       # also delete database volume
-```
+Both Stripe (card) and PayPal (subscription) auto-renew monthly.
+Monthly email counter resets automatically on the 1st of each month.
 
 ---
 
-*Built for OdaTech Solutions — Cloud Solutions & Technical Support*
+## 🛠️ Production Checklist
+
+- [ ] Change `PAYPAL_MODE=sandbox` → `live`
+- [ ] Add real PayPal Live Client ID/Secret
+- [ ] Set `STRIPE_WEBHOOK_SECRET` (from Stripe dashboard)
+- [ ] Set strong `SECRET_KEY` (min 32 chars, random)
+- [ ] Set `FRONTEND_URL` to your real domain
+- [ ] Add OAuth redirect URIs in Google/Microsoft console
+- [ ] Configure HTTPS (nginx SSL)
+- [ ] Set up database backups
