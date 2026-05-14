@@ -213,8 +213,8 @@ export default function Landing({ onLogin }) {
         <div style={{ fontWeight: 800, color: '#A78BFA', fontSize: '1.1rem' }}>✦ Royaa</div>
         <div style={{ color: '#334155', fontSize: '.82rem' }}>© 2025 Royaa — AI-Powered Email Automation</div>
         <div style={{ display: 'flex', gap: '1.5rem', fontSize: '.82rem' }}>
-          <span style={{ cursor: 'pointer', color: '#A78BFA', textDecoration: 'underline' }} onClick={() => setModal('privacy')}>Privacy Policy</span>
-          <span style={{ cursor: 'pointer', color: '#A78BFA', textDecoration: 'underline' }} onClick={() => setModal('terms')}>Terms of Service</span>
+          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ cursor: 'pointer', color: '#A78BFA', textDecoration: 'underline' }}>Privacy Policy</a>
+          <a href="/terms.html" target="_blank" rel="noopener noreferrer" style={{ cursor: 'pointer', color: '#A78BFA', textDecoration: 'underline' }}>Terms of Service</a>
           <span style={{ color: '#475569' }}>support@royaa.site</span>
         </div>
       </footer>
@@ -225,52 +225,6 @@ export default function Landing({ onLogin }) {
           <div style={S.modalBox} onClick={e => e.stopPropagation()}>
             <button onClick={() => setModal(null)} style={{ position: 'absolute', top: '1.2rem', right: '1.2rem', background: 'none', border: 'none', color: '#64748B', fontSize: '1.5rem', cursor: 'pointer' }}>×</button>
             <AuthModal tab={authTab} onTabChange={setAuthTab} onClose={() => { setModal(null); if (onLogin) onLogin(); }} />
-          </div>
-        </div>
-      )}
-
-      {/* ── Privacy Modal ── */}
-      {modal === 'privacy' && (
-        <div style={S.overlay} onClick={() => setModal(null)}>
-          <div style={S.modalBox} onClick={e => e.stopPropagation()}>
-            <button onClick={() => setModal(null)} style={{ position: 'absolute', top: '1.2rem', right: '1.2rem', background: 'none', border: 'none', color: '#64748B', fontSize: '1.5rem', cursor: 'pointer' }}>×</button>
-            <h2 style={{ color: '#A78BFA', marginBottom: '1.5rem', fontSize: '1.4rem', fontWeight: 800 }}>🔒 Privacy Policy</h2>
-            <p style={{ color: '#94A3B8', fontSize: '.82rem', marginBottom: '1.5rem' }}>Effective Date: January 1, 2025</p>
-            {[
-              ['1. Information We Collect', 'We collect your company name and email address at registration. We also collect email metadata (sender, subject, body) from your connected inbox to provide our AI auto-reply service.'],
-              ['2. How We Use Your Data', 'Your email data is used exclusively to generate AI responses on your behalf. We never sell, share, or use your data for advertising.'],
-              ['3. Data Security', 'All data is encrypted in transit (TLS 1.3) and at rest (AES-256). We use OAuth 2.0 for email connections. Passwords are hashed with bcrypt.'],
-              ['4. Data Retention', 'Email records are retained for 90 days then automatically deleted. You may request immediate deletion at support@royaa.site.'],
-              ['5. Contact', 'For privacy inquiries: privacy@royaa.site'],
-            ].map(([title, text]) => (
-              <div key={title} style={{ marginBottom: '1.5rem' }}>
-                <h3 style={{ color: '#E2E8F0', fontWeight: 700, fontSize: '.95rem', marginBottom: '.5rem' }}>{title}</h3>
-                <p style={{ color: '#64748B', fontSize: '.88rem', lineHeight: 1.75 }}>{text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Terms Modal ── */}
-      {modal === 'terms' && (
-        <div style={S.overlay} onClick={() => setModal(null)}>
-          <div style={S.modalBox} onClick={e => e.stopPropagation()}>
-            <button onClick={() => setModal(null)} style={{ position: 'absolute', top: '1.2rem', right: '1.2rem', background: 'none', border: 'none', color: '#64748B', fontSize: '1.5rem', cursor: 'pointer' }}>×</button>
-            <h2 style={{ color: '#A78BFA', marginBottom: '1.5rem', fontSize: '1.4rem', fontWeight: 800 }}>📋 Terms of Service</h2>
-            <p style={{ color: '#94A3B8', fontSize: '.82rem', marginBottom: '1.5rem' }}>Effective Date: January 1, 2025</p>
-            {[
-              ['1. Acceptance of Terms', 'By creating an account on Royaa, you agree to these Terms of Service.'],
-              ['2. Acceptable Use', 'You agree not to use Royaa to send spam or illegal content. Abuse will result in immediate termination.'],
-              ['3. Subscription & Billing', 'Paid plans are billed monthly. Cancellations take effect at the end of the billing period. 14-day free trial, no credit card required.'],
-              ['4. Limitation of Liability', 'Royaa is not liable for damages from AI-generated responses. You are responsible for reviewing replies before they are sent.'],
-              ['5. Contact', 'Questions? Contact us at: legal@royaa.site'],
-            ].map(([title, text]) => (
-              <div key={title} style={{ marginBottom: '1.5rem' }}>
-                <h3 style={{ color: '#E2E8F0', fontWeight: 700, fontSize: '.95rem', marginBottom: '.5rem' }}>{title}</h3>
-                <p style={{ color: '#64748B', fontSize: '.88rem', lineHeight: 1.75 }}>{text}</p>
-              </div>
-            ))}
           </div>
         </div>
       )}

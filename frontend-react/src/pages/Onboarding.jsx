@@ -25,9 +25,17 @@ const EMAIL_PRESETS = [
   { key: 'custom',   label: 'Custom / Corporate', imap: '',              smtp: '',                   port: 993, note: 'Enter your company mail server details. Contact your IT team if unsure.' },
 ];
 
+const PROVIDER_GUIDE = {
+  gmail:   { url:'https://myaccount.google.com/apppasswords', steps:['Open your Google Account → Security → 2-Step Verification (enable it first)','Go to myaccount.google.com/apppasswords','Select "Mail" and "Windows/Mac Computer"','Copy the 16-character password and paste it below'] },
+  outlook: { url:'https://account.live.com/proofs/AppPassword', steps:['Sign in to account.microsoft.com → Security','Enable Two-step verification if not already active','Go to account.live.com/proofs/AppPassword','Create a new app password and enter it below'] },
+  yahoo:   { url:'https://login.yahoo.com/account/security', steps:['Open login.yahoo.com/account/security','Enable Two-step verification','Click "Generate app password"','Paste the generated password below'] },
+  zoho:    { url:'https://accounts.zoho.com/home#security/app-specific-password', steps:['Open accounts.zoho.com → Security','Enable Two-Factor Authentication','Go to "App-Specific Passwords" and create a password','Enable IMAP in Zoho Mail → Settings → Mail Accounts'] },
+  custom:  { url:null, steps:['Get your IMAP/SMTP details from your hosting provider or IT team','IMAP is usually: imap.yourcompany.com — port 993','SMTP is usually: smtp.yourcompany.com — port 587','Use your account password or an App Password if available'] },
+};
+
 const s = {
   overlay: { position:'fixed', inset:0, background:'linear-gradient(135deg,#070B14 0%,#0D1225 100%)', zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center', padding:'1rem', fontFamily:'Inter,sans-serif' },
-  card:    { background:'#111827', border:'1px solid rgba(255,255,255,.07)', borderRadius:20, padding:'2.5rem', width:'100%', maxWidth:560, boxShadow:'0 30px 80px rgba(0,0,0,.6)' },
+  card:    { background:'#111827', border:'1px solid rgba(255,255,255,.07)', borderRadius:20, padding:'2.5rem', width:'100%', maxWidth:560, maxHeight:'90vh', overflowY:'auto', boxShadow:'0 30px 80px rgba(0,0,0,.6)' },
   inp:     { width:'100%', padding:'.75rem 1rem', background:'rgba(255,255,255,.05)', border:'1.5px solid rgba(167,139,250,.2)', borderRadius:10, color:'#E2E8F0', fontSize:'.9rem', boxSizing:'border-box', fontFamily:'Inter,sans-serif', outline:'none' },
   label:   { display:'block', fontSize:'.8rem', fontWeight:600, color:'#94A3B8', marginBottom:'.35rem', textTransform:'uppercase', letterSpacing:'.04em' },
   btn:     { width:'100%', padding:'.9rem', background:'linear-gradient(135deg,#7C3AED,#4F46E5)', color:'#fff', border:'none', borderRadius:10, fontWeight:700, fontSize:'.95rem', cursor:'pointer', boxShadow:'0 4px 20px rgba(124,58,237,.4)', transition:'opacity .2s' },
@@ -42,9 +50,8 @@ export default function Onboarding({ company, onDone }) {
   const [err,     setErr]     = useState('');
   const [profile, setProfile] = useState({ name: company?.name || '', industry: '', tone: 'professional', default_language: 'ar', signature: '' });
 
-  // Email tab: 'oauth' | 'imap'
-  const [emailTab,   setEmailTab]   = useState('oauth');
   const [preset,     setPreset]     = useState('');
+  const [showGuide,  setShowGuide]  = useState(false);
   const [emailConn,  setEmailConn]  = useState({ imap_host:'', imap_user:'', imap_password:'', imap_port:'993', smtp_host:'', smtp_user:'', smtp_password:'', smtp_port:'587' });
   const [testing,    setTesting]    = useState(false);
   const [testResult, setTestResult] = useState(null);
@@ -63,6 +70,8 @@ export default function Onboarding({ company, onDone }) {
     const p = EMAIL_PRESETS.find(x => x.key === key);
     if (!p) return;
     setEmailConn(c => ({ ...c, imap_host: p.imap, smtp_host: p.smtp, imap_port: String(p.port) }));
+    setShowGuide(true);
+    setTestResult(null);
   }
 
   async function saveIMAP() {
@@ -81,14 +90,6 @@ export default function Onboarding({ company, onDone }) {
       setTestResult({ ok: d.status === 'ok', msg: d.message });
     } catch(e) { setTestResult({ ok:false, msg: e.message }); }
     setTesting(false);
-  }
-
-  async function connectOAuth(provider) {
-    try {
-      const d = await api('/oauth/' + provider + '/authorize');
-      if (d.auth_url) window.location.href = d.auth_url;
-      else setErr('OAuth is not configured for this provider.');
-    } catch(e) { setErr(e.message); }
   }
 
   async function finish() {
@@ -204,128 +205,124 @@ export default function Onboarding({ company, onDone }) {
           </div>
         )}
 
-        {/* ── STEP 3: EMAIL CONNECTION ── */}
+        {/* ── STEP 3: EMAIL CONNECTION (App Password) ── */}
         {step === 3 && (
           <div>
             <h2 style={{ fontSize:'1.2rem', fontWeight:800, color:'#F1F5F9', marginBottom:'.3rem' }}>Connect Your Email Inbox</h2>
-            <p style={{ color:'#64748B', fontSize:'.85rem', marginBottom:'1.2rem' }}>
-              Royaa reads your inbox and sends replies on your behalf. Choose how to connect:
+            <p style={{ color:'#64748B', fontSize:'.85rem', marginBottom:'1rem' }}>
+              Connect using an <strong style={{color:'#A5B4FC'}}>App Password</strong> — works with Gmail, Outlook, Yahoo, Zoho, or any custom email.
             </p>
 
-            {/* Tab switcher */}
-            <div style={{ display:'flex', background:'rgba(255,255,255,.04)', borderRadius:10, padding:3, marginBottom:'1.3rem' }}>
-              {[['oauth','🔐 Quick Connect (OAuth)'],['imap','⚙️ Manual / Corporate Email']].map(([t,l]) => (
-                <button key={t} onClick={() => { setEmailTab(t); setErr(''); setTestResult(null); }}
-                  style={{ flex:1, padding:'.55rem', borderRadius:8, border:'none', background: emailTab===t ? 'rgba(124,58,237,.35)' : 'none', color: emailTab===t ? '#A78BFA' : '#475569', fontWeight:700, fontSize:'.8rem', cursor:'pointer', transition:'all .2s' }}>
-                  {l}
-                </button>
-              ))}
+            {/* App Password explainer */}
+            <div style={{ display:'flex', gap:'.65rem', alignItems:'flex-start', ...s.info, marginBottom:'1.1rem' }}>
+              <span style={{ fontSize:'1.1rem', lineHeight:1 }}>🔐</span>
+              <p style={{ margin:0, fontSize:'.8rem', lineHeight:1.7 }}>
+                <strong>App Password</strong> is a special password from your email security settings — different from your account password. Your real password is never stored.
+              </p>
             </div>
 
-            {/* OAuth tab */}
-            {emailTab === 'oauth' && (
-              <div>
-                <div style={s.info}>
-                  ✅ <strong>Recommended for Gmail & Outlook users.</strong><br />
-                  Click below and sign in with your Google or Microsoft account.<br />
-                  Royaa only requests read + send permission — your password is never stored.
-                </div>
-                <div style={{ display:'flex', flexDirection:'column', gap:'.65rem' }}>
-                  <button onClick={() => connectOAuth('google')} style={{ display:'flex', alignItems:'center', gap:'.8rem', padding:'.85rem 1.1rem', background:'rgba(255,255,255,.04)', border:'1.5px solid rgba(255,255,255,.1)', borderRadius:11, color:'#E2E8F0', fontWeight:600, fontSize:'.9rem', cursor:'pointer' }}
-                    onMouseEnter={e => e.currentTarget.style.borderColor='#EA4335'} onMouseLeave={e => e.currentTarget.style.borderColor='rgba(255,255,255,.1)'}>
-                    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" height={20} alt="G" onError={e=>e.target.style.display='none'} />
-                    Connect Gmail
-                    <span style={{ marginLeft:'auto', fontSize:'.73rem', color:'#475569' }}>@gmail.com</span>
-                  </button>
-                  <button onClick={() => connectOAuth('microsoft')} style={{ display:'flex', alignItems:'center', gap:'.8rem', padding:'.85rem 1.1rem', background:'rgba(255,255,255,.04)', border:'1.5px solid rgba(255,255,255,.1)', borderRadius:11, color:'#E2E8F0', fontWeight:600, fontSize:'.9rem', cursor:'pointer' }}
-                    onMouseEnter={e => e.currentTarget.style.borderColor='#0078D4'} onMouseLeave={e => e.currentTarget.style.borderColor='rgba(255,255,255,.1)'}>
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/4/44/Microsoft_logo.svg" height={18} alt="MS" onError={e=>e.target.style.display='none'} />
-                    Connect Outlook / Hotmail
-                    <span style={{ marginLeft:'auto', fontSize:'.73rem', color:'#475569' }}>@outlook.com, @hotmail.com</span>
-                  </button>
-                </div>
+            {/* ── Provider cards with icon ── */}
+            <div style={{ marginBottom:'1.1rem' }}>
+              <label style={{ ...s.label, marginBottom:'.55rem', display:'block' }}>Select your email provider</label>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'.45rem' }}>
+                {EMAIL_PRESETS.map(p => {
+                  const active = preset === p.key;
+                  return (
+                    <button key={p.key} onClick={() => applyPreset(p.key)} style={{
+                      padding:'.65rem .4rem .55rem',
+                      borderRadius:11,
+                      border:`1.5px solid ${active ? '#7C3AED' : 'rgba(255,255,255,.07)'}`,
+                      background: active ? 'linear-gradient(135deg,rgba(124,58,237,.22),rgba(79,70,229,.14))' : 'rgba(255,255,255,.03)',
+                      color: active ? '#C4B5FD' : '#64748B',
+                      fontWeight:700, fontSize:'.72rem', cursor:'pointer',
+                      transition:'all .18s', textAlign:'center',
+                      boxShadow: active ? '0 0 0 3px rgba(124,58,237,.15)' : 'none',
+                      display:'flex', flexDirection:'column', alignItems:'center', gap:'.28rem',
+                    }}>
+                      <span style={{ fontSize:'1.25rem', lineHeight:1 }}>{p.icon}</span>
+                      <span style={{ lineHeight:1.2 }}>{p.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
 
-            {/* IMAP/SMTP tab */}
-            {emailTab === 'imap' && (
-              <div>
-                <div style={s.info}>
-                  🏢 <strong>For company emails</strong> like <em>support@yourcompany.com</em> or any custom domain.<br />
-                  You'll need IMAP/SMTP access — ask your IT team or check your email provider's settings.
+            {/* ── Step-by-step guide ── */}
+            {showGuide && preset && PROVIDER_GUIDE[preset] && (
+              <div style={{ borderRadius:12, overflow:'hidden', marginBottom:'1.1rem', border:'1px solid rgba(251,191,36,.2)' }}>
+                {/* Guide header */}
+                <div style={{ background:'linear-gradient(135deg,rgba(251,191,36,.12),rgba(245,158,11,.07))', padding:'.65rem .9rem', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                  <span style={{ display:'flex', alignItems:'center', gap:'.4rem', fontWeight:700, color:'#FCD34D', fontSize:'.79rem' }}>
+                    <span style={{ fontSize:'.95rem' }}>📋</span>
+                    How to get an App Password — <strong>{EMAIL_PRESETS.find(p2 => p2.key === preset)?.label}</strong>
+                  </span>
+                  <button onClick={() => setShowGuide(false)} style={{ background:'rgba(255,255,255,.06)', border:'1px solid rgba(255,255,255,.1)', color:'#94A3B8', cursor:'pointer', borderRadius:6, width:22, height:22, fontSize:'.75rem', display:'flex', alignItems:'center', justifyContent:'center' }}>✕</button>
                 </div>
-
-                {/* Preset selector */}
-                <div style={{ marginBottom:'1rem' }}>
-                  <label style={s.label}>Email Provider</label>
-                  <select style={s.inp} value={preset} onChange={e => applyPreset(e.target.value)}>
-                    <option value="">— Select your provider —</option>
-                    {EMAIL_PRESETS.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
-                  </select>
-                  {preset && (
-                    <div style={{ marginTop:'.6rem', padding:'.6rem .9rem', background:'rgba(251,191,36,.07)', border:'1px solid rgba(251,191,36,.2)', borderRadius:8, fontSize:'.78rem', color:'#FCD34D' }}>
-                      💡 {EMAIL_PRESETS.find(p=>p.key===preset)?.note}
-                    </div>
+                {/* Numbered steps */}
+                <div style={{ padding:'.8rem .9rem', background:'rgba(251,191,36,.03)' }}>
+                  <div style={{ display:'flex', flexDirection:'column', gap:'.5rem' }}>
+                    {PROVIDER_GUIDE[preset].steps.map((st, i) => (
+                      <div key={i} style={{ display:'flex', gap:'.6rem', alignItems:'flex-start' }}>
+                        <span style={{ minWidth:20, height:20, borderRadius:'50%', background:'rgba(251,191,36,.15)', border:'1px solid rgba(251,191,36,.3)', color:'#FCD34D', fontSize:'.65rem', fontWeight:800, display:'flex', alignItems:'center', justifyContent:'center', marginTop:'.08rem' }}>{i+1}</span>
+                        <span style={{ fontSize:'.78rem', color:'#94A3B8', lineHeight:1.65 }}>{st}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {PROVIDER_GUIDE[preset].url && (
+                    <a href={PROVIDER_GUIDE[preset].url} target="_blank" rel="noopener noreferrer"
+                      style={{ display:'inline-flex', alignItems:'center', gap:'.35rem', marginTop:'.7rem', background:'rgba(251,191,36,.1)', border:'1px solid rgba(251,191,36,.3)', borderRadius:7, padding:'.38rem .8rem', fontSize:'.75rem', fontWeight:700, color:'#FCD34D', textDecoration:'none' }}>
+                      🔗 Open App Password page ↗
+                    </a>
                   )}
                 </div>
-
-                <div style={{ display:'grid', gridTemplateColumns:'1fr', gap:'.75rem' }}>
-                  <div>
-                    <label style={s.label}>Your Email Address</label>
-                    <input style={s.inp} type="email" value={emailConn.imap_user} onChange={e => setEmailConn({...emailConn, imap_user:e.target.value, smtp_user:e.target.value})} placeholder="support@yourcompany.com" />
-                  </div>
-                  <div style={{ display:'grid', gridTemplateColumns:'3fr 1fr', gap:'.5rem' }}>
-                    <div>
-                      <label style={s.label}>IMAP Server (incoming)</label>
-                      <input style={s.inp} value={emailConn.imap_host} onChange={e => setEmailConn({...emailConn, imap_host:e.target.value})} placeholder="imap.yourcompany.com" />
-                    </div>
-                    <div>
-                      <label style={s.label}>Port</label>
-                      <input style={s.inp} value={emailConn.imap_port} onChange={e => setEmailConn({...emailConn, imap_port:e.target.value})} placeholder="993" />
-                    </div>
-                  </div>
-                  <div>
-                    <label style={s.label}>IMAP Password / App Password</label>
-                    <input style={s.inp} type="password" value={emailConn.imap_password} onChange={e => setEmailConn({...emailConn, imap_password:e.target.value})} placeholder="••••••••" />
-                  </div>
-                  <div style={{ display:'grid', gridTemplateColumns:'3fr 1fr', gap:'.5rem' }}>
-                    <div>
-                      <label style={s.label}>SMTP Server (outgoing)</label>
-                      <input style={s.inp} value={emailConn.smtp_host} onChange={e => setEmailConn({...emailConn, smtp_host:e.target.value})} placeholder="smtp.yourcompany.com" />
-                    </div>
-                    <div>
-                      <label style={s.label}>Port</label>
-                      <input style={s.inp} value={emailConn.smtp_port} onChange={e => setEmailConn({...emailConn, smtp_port:e.target.value})} placeholder="587" />
-                    </div>
-                  </div>
-                  <div>
-                    <label style={s.label}>SMTP Password</label>
-                    <input style={s.inp} type="password" value={emailConn.smtp_password} onChange={e => setEmailConn({...emailConn, smtp_password:e.target.value})} placeholder="••••••••  (usually same as IMAP)" />
-                  </div>
-                </div>
-
-                {testResult && (
-                  <div style={{ marginTop:'.75rem', padding:'.7rem 1rem', background: testResult.ok ? 'rgba(16,185,129,.1)' : 'rgba(239,68,68,.1)', border:`1px solid ${testResult.ok ? 'rgba(16,185,129,.3)' : 'rgba(239,68,68,.3)'}`, borderRadius:9, fontSize:'.83rem', color: testResult.ok ? '#6EE7B7' : '#FCA5A5' }}>
-                    {testResult.ok ? '✅' : '❌'} {testResult.msg}
-                  </div>
-                )}
-
-                {err && <div style={s.err}>⚠️ {err}</div>}
-                <div style={{ display:'flex', gap:'.75rem', marginTop:'1.2rem' }}>
-                  <button onClick={testIMAP} disabled={testing||!emailConn.imap_host||!emailConn.imap_user}
-                    style={{ flex:1, padding:'.75rem', background:'none', border:'1.5px solid rgba(167,139,250,.3)', borderRadius:10, color:'#A78BFA', fontWeight:600, fontSize:'.85rem', cursor:'pointer', opacity: testing ? .6 : 1 }}>
-                    {testing ? '⏳ Testing…' : '🔌 Test Connection'}
-                  </button>
-                  <button onClick={saveIMAP} disabled={saving||!emailConn.imap_host||!emailConn.imap_user}
-                    style={{ flex:2, padding:'.75rem', background:'linear-gradient(135deg,#7C3AED,#4F46E5)', border:'none', borderRadius:10, color:'#fff', fontWeight:700, fontSize:'.88rem', cursor:'pointer', opacity: saving ? .6 : 1 }}>
-                    {saving ? '⏳ Saving…' : 'Save & Continue →'}
-                  </button>
-                </div>
               </div>
             )}
 
-            {err && emailTab==='oauth' && <div style={s.err}>⚠️ {err}</div>}
-            <button style={{...s.skip, marginTop:'1rem'}} onClick={() => setStep(4)}>
+            {/* ── Fields ── */}
+            <div style={{ display:'grid', gap:'.7rem' }}>
+              <div>
+                <label style={s.label}>Your email address</label>
+                <input style={s.inp} type="email" value={emailConn.imap_user} onChange={e => setEmailConn({...emailConn, imap_user:e.target.value, smtp_user:e.target.value})} placeholder="support@yourcompany.com" />
+              </div>
+              <div>
+                <label style={s.label}>App Password</label>
+                <input style={s.inp} type="password" autoComplete="new-password" value={emailConn.imap_password} onChange={e => setEmailConn({...emailConn, imap_password:e.target.value})} placeholder="Paste your App Password here…" />
+              </div>
+              <details>
+                <summary style={{ cursor:'pointer', fontSize:'.77rem', color:'#475569', userSelect:'none', padding:'.35rem .55rem', background:'rgba(255,255,255,.03)', borderRadius:7, border:'1px solid rgba(255,255,255,.06)' }}>
+                  ⚙️ Server settings <span style={{ color:'#334155', fontWeight:400 }}>(auto-filled when you pick a provider)</span>
+                </summary>
+                <div style={{ marginTop:'.65rem', padding:'.8rem', background:'rgba(255,255,255,.02)', borderRadius:9, border:'1px solid rgba(255,255,255,.05)' }}>
+                  <div style={{ display:'grid', gridTemplateColumns:'3fr 1fr', gap:'.45rem' }}>
+                    <div><label style={s.label}>IMAP Host</label><input style={s.inp} value={emailConn.imap_host} onChange={e => setEmailConn({...emailConn, imap_host:e.target.value})} placeholder="imap.yourcompany.com" /></div>
+                    <div><label style={s.label}>Port</label><input style={s.inp} value={emailConn.imap_port} onChange={e => setEmailConn({...emailConn, imap_port:e.target.value})} /></div>
+                  </div>
+                  <div style={{ display:'grid', gridTemplateColumns:'3fr 1fr', gap:'.45rem', marginTop:'.45rem' }}>
+                    <div><label style={s.label}>SMTP Host</label><input style={s.inp} value={emailConn.smtp_host} onChange={e => setEmailConn({...emailConn, smtp_host:e.target.value})} placeholder="smtp.yourcompany.com" /></div>
+                    <div><label style={s.label}>Port</label><input style={s.inp} value={emailConn.smtp_port} onChange={e => setEmailConn({...emailConn, smtp_port:e.target.value})} /></div>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            {testResult && (
+              <div style={{ marginTop:'.75rem', padding:'.65rem .9rem', background: testResult.ok ? 'rgba(16,185,129,.08)' : 'rgba(239,68,68,.08)', border:`1px solid ${testResult.ok ? 'rgba(16,185,129,.25)' : 'rgba(239,68,68,.25)'}`, borderRadius:9, fontSize:'.82rem', color: testResult.ok ? '#6EE7B7' : '#FCA5A5', display:'flex', alignItems:'center', gap:'.5rem' }}>
+                {testResult.ok ? '✅' : '❌'} {testResult.msg}
+              </div>
+            )}
+            {err && <div style={s.err}>⚠️ {err}</div>}
+
+            <div style={{ display:'flex', gap:'.7rem', marginTop:'1.2rem' }}>
+              <button onClick={testIMAP} disabled={testing||!emailConn.imap_host||!emailConn.imap_user}
+                style={{ flex:1, padding:'.75rem', background:'none', border:'1.5px solid rgba(167,139,250,.3)', borderRadius:10, color:'#A78BFA', fontWeight:600, fontSize:'.85rem', cursor:'pointer', opacity: testing ? .6 : 1, transition:'opacity .2s' }}>
+                {testing ? '⏳ Testing…' : '🔌 Test'}
+              </button>
+              <button onClick={saveIMAP} disabled={saving||!emailConn.imap_host||!emailConn.imap_user}
+                style={{ flex:2, padding:'.75rem', background:'linear-gradient(135deg,#7C3AED,#4F46E5)', border:'none', borderRadius:10, color:'#fff', fontWeight:700, fontSize:'.88rem', cursor:'pointer', opacity: saving ? .6 : 1, boxShadow:'0 4px 15px rgba(124,58,237,.35)', transition:'opacity .2s' }}>
+                {saving ? '⏳ Saving…' : 'Save & Continue →'}
+              </button>
+            </div>
+            <button style={{...s.skip, marginTop:'.6rem'}} onClick={() => setStep(4)}>
               Skip — I'll connect email later in Settings
             </button>
           </div>
