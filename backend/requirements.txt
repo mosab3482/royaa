@@ -18,3 +18,7 @@ openpyxl==3.1.2
 slowapi==0.1.9
 aiofiles==23.2.1
 stripe==9.3.0
+
+# Performance
+uvloop==0.21.0
+httptools==0.6.4

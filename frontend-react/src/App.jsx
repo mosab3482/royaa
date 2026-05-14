@@ -1,22 +1,42 @@
 // src/App.jsx — Main app shell with routing
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
-import Dashboard from './pages/Dashboard';
-import Inbox from './pages/Inbox';
-import Knowledge from './pages/Knowledge';
-import Settings from './pages/Settings';
-import Billing from './pages/Billing';
-import Notifications from './pages/Notifications';
-import Landing from './pages/Landing';
-import Onboarding from './pages/Onboarding';
-import Admin from './pages/Admin';
+
+// ── Lazy-load all pages (loaded only when first visited) ──────────────────────
+const Dashboard     = lazy(() => import('./pages/Dashboard'));
+const Inbox         = lazy(() => import('./pages/Inbox'));
+const Knowledge     = lazy(() => import('./pages/Knowledge'));
+const Settings      = lazy(() => import('./pages/Settings'));
+const Billing       = lazy(() => import('./pages/Billing'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Landing       = lazy(() => import('./pages/Landing'));
+const Onboarding    = lazy(() => import('./pages/Onboarding'));
+const Admin         = lazy(() => import('./pages/Admin'));
 import { getToken, getCompany, api } from './api';
+
+// ── Minimal full-screen loader shown while a lazy chunk loads ─────────────────
+function PageLoader() {
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      minHeight: '100vh', background: '#0D0E21',
+    }}>
+      <div style={{
+        width: 40, height: 40, borderRadius: '50%',
+        border: '3px solid rgba(124,58,237,.2)',
+        borderTopColor: '#7C3AED',
+        animation: 'spin 0.7s linear infinite',
+      }} />
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    </div>
+  );
+}
 
 export default function App() {
   // ── Admin panel: if URL starts with /admin, render admin panel ──
   if (window.location.pathname.startsWith('/admin')) {
-    return <Admin />;
+    return <Suspense fallback={<PageLoader />}><Admin /></Suspense>;
   }
 
   const [page,          setPage]          = useState('dashboard');
@@ -140,18 +160,18 @@ export default function App() {
 
   // ── Unauthenticated ──
   if (!authed) return (
-    <>
+    <Suspense fallback={<PageLoader />}>
       <Landing onLogin={handleLogin} />
       {toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
-    </>
+    </Suspense>
   );
 
   // ── Onboarding wizard (new users) ──
   if (needsOnboard) return (
-    <>
+    <Suspense fallback={<PageLoader />}>
       <Onboarding company={company} onDone={handleOnboardingDone} />
       {toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
-    </>
+    </Suspense>
   );
 
   const pageProps = { showToast };
@@ -170,12 +190,14 @@ export default function App() {
           </div>
         </div>
 
-        {page === 'dashboard'     && <Dashboard     key="dashboard"     {...pageProps} />}
-        {page === 'inbox'         && <Inbox         key="inbox"         {...pageProps} />}
-        {page === 'knowledge'     && <Knowledge     key="knowledge"     {...pageProps} />}
-        {page === 'settings'      && <Settings      key="settings"      {...pageProps} />}
-        {page === 'billing'       && <Billing       key="billing"       {...pageProps} />}
-        {page === 'notifications' && <Notifications key="notifications" notifications={notifications} onRefresh={loadNotifications} />}
+        <Suspense fallback={<PageLoader />}>
+          {page === 'dashboard'     && <Dashboard     key="dashboard"     {...pageProps} />}
+          {page === 'inbox'         && <Inbox         key="inbox"         {...pageProps} />}
+          {page === 'knowledge'     && <Knowledge     key="knowledge"     {...pageProps} />}
+          {page === 'settings'      && <Settings      key="settings"      {...pageProps} />}
+          {page === 'billing'       && <Billing       key="billing"       {...pageProps} />}
+          {page === 'notifications' && <Notifications key="notifications" notifications={notifications} onRefresh={loadNotifications} />}
+        </Suspense>
       </div>
 
       {toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
