@@ -36,16 +36,13 @@ export default function AuthModal({ tab, onTabChange, onClose }) {
     setL(true); setErr('');
     try {
       const d = await api('/oauth/google/authorize-social');
-      if (d.auth_url) window.location.href = d.auth_url;
-      else setErr('Google sign-in not available on this server.');
-    } catch(e) {
-      // Show friendly message if Google OAuth not configured
-      const msg = e?.message || '';
-      if (msg.includes('503') || msg.includes('not configured')) {
-        setErr('Google sign-in is not configured yet. Please use email/password.');
+      if (d.auth_url) {
+        window.location.href = d.auth_url;
       } else {
-        setErr('Google sign-in failed. Please use email/password instead.');
+        setErr('Could not initiate Google sign-in. Please try again.');
       }
+    } catch {
+      setErr('Google sign-in unavailable. Please use email/password.');
     }
     setL(false);
   }
