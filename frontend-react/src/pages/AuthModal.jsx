@@ -15,26 +15,16 @@ const primaryBtn = (loading) => ({
 });
 
 export default function AuthModal({ tab, onTabChange, onClose }) {
-  const [form, setForm]         = useState({ name:'', email:'', password:'' });
-  const [loading, setL]         = useState(false);
-  const [error, setErr]         = useState('');
-  const [success, setOk]        = useState('');
-  const [view, setView]         = useState(tab);
-  const [otp, setOtp]           = useState('');
-  const [resetToken, setRT]     = useState('');
-  // Track which OAuth providers are configured on the server
-  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [form, setForm]     = useState({ name:'', email:'', password:'' });
+  const [loading, setL]     = useState(false);
+  const [error, setErr]     = useState('');
+  const [success, setOk]    = useState('');
+  const [view, setView]     = useState(tab);
+  const [otp, setOtp]       = useState('');
+  const [resetToken, setRT] = useState('');
 
   useEffect(() => { setView(tab); }, [tab]);
 
-  // Check server-side OAuth availability on mount
-  useEffect(() => {
-    api('/oauth/providers')
-      .then(d => setGoogleEnabled(!!d?.google?.configured))
-      .catch(() => setGoogleEnabled(false));
-  }, []);
-
-  /** Save token + company, reload so App.jsx picks up auth state */
   function afterLogin(d) {
     const token = d.token || d.access_token;
     localStorage.setItem('token', token);
@@ -47,8 +37,16 @@ export default function AuthModal({ tab, onTabChange, onClose }) {
     try {
       const d = await api('/oauth/google/authorize-social');
       if (d.auth_url) window.location.href = d.auth_url;
-      else setErr('Google sign-in not configured on this server.');
-    } catch { setErr('Google sign-in unavailable. Use email/password instead.'); }
+      else setErr('Google sign-in not available on this server.');
+    } catch(e) {
+      // Show friendly message if Google OAuth not configured
+      const msg = e?.message || '';
+      if (msg.includes('503') || msg.includes('not configured')) {
+        setErr('Google sign-in is not configured yet. Please use email/password.');
+      } else {
+        setErr('Google sign-in failed. Please use email/password instead.');
+      }
+    }
     setL(false);
   }
 
@@ -160,8 +158,8 @@ export default function AuthModal({ tab, onTabChange, onClose }) {
         </div>
       )}
 
-      {/* Google OAuth — only shown if server has Google credentials configured */}
-      {(view==='login'||view==='register') && googleEnabled && (
+      {/* Google OAuth button — always shown */}
+      {(view==='login'||view==='register') && (
         <div style={{ marginBottom:'1.2rem' }}>
           <button style={{ width:'100%', padding:'.78rem', borderRadius:10, cursor:'pointer', border:'1.5px solid rgba(255,255,255,.12)', background:'rgba(255,255,255,.06)', color:'#E2E8F0', fontWeight:600, fontSize:'.9rem', display:'flex', alignItems:'center', justifyContent:'center', gap:'.65rem' }}
             onClick={handleGoogle} disabled={loading}>
