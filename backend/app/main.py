@@ -1,7 +1,5 @@
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
 from app.database import engine
 from app.models import Base
@@ -28,21 +26,6 @@ logger = logging.getLogger(__name__)
 scheduler_instance = None
 
 
-# ── Strip server info from every response ─────────────────────────────────────
-class RemoveServerHeaderMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
-        try:
-            response.headers["server"] = "royaa"
-        except Exception:
-            pass
-        try:
-            del response.headers["x-powered-by"]
-        except Exception:
-            pass
-        return response
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global scheduler_instance
@@ -60,30 +43,23 @@ app = FastAPI(
     description="AI-powered multi-tenant email support platform",
     version="2.0.0",
     lifespan=lifespan,
-    # Disable API docs in production — change to None to hide completely
-    docs_url=None,
-    redoc_url=None,
-    openapi_url=None,
 )
-
-# ── Trusted hosts — reject requests with spoofed Host header ──────────────────
-app.add_middleware(
-    TrustedHostMiddleware,
-    # wildcard allows Docker-internal traffic (container → container)
-    allowed_hosts=["royaa.site", "www.royaa.site", "localhost", "127.0.0.1", "*"],
-)
-
-# ── Hide server identity ───────────────────────────────────────────────────────
-app.add_middleware(RemoveServerHeaderMiddleware)
 
 # ── CORS ──────────────────────────────────────────────────────────────────────
-origins = [settings.FRONTEND_URL, "http://localhost", "http://localhost:80", "http://localhost:3000"]
+origins = [
+    settings.FRONTEND_URL,
+    "https://royaa.site",
+    "https://www.royaa.site",
+    "http://localhost",
+    "http://localhost:80",
+    "http://localhost:3000",
+]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Register all routers
