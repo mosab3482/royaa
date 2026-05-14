@@ -2,13 +2,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api';
 
-function loadGSI() {
-  if (document.getElementById('gsi-script')) return;
-  const s = document.createElement('script');
-  s.id = 'gsi-script'; s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-  document.head.appendChild(s);
-}
-
 const inp = {
   width:'100%', padding:'.75rem 1rem', background:'rgba(255,255,255,.06)',
   border:'1.5px solid rgba(167,139,250,.2)', borderRadius:10, color:'#E2E8F0',
@@ -22,24 +15,31 @@ const primaryBtn = (loading) => ({
 });
 
 export default function AuthModal({ tab, onTabChange, onClose }) {
-  const [form, setForm]     = useState({ name:'', email:'', password:'' });
-  const [loading, setL]     = useState(false);
-  const [error, setErr]     = useState('');
-  const [success, setOk]    = useState('');
-  // view: 'register'|'login'|'otp'|'forgot'|'forgot_otp'|'new_pass'
-  const [view, setView]     = useState(tab);
-  const [otp, setOtp]       = useState('');
-  const [resetToken, setRT] = useState('');
+  const [form, setForm]         = useState({ name:'', email:'', password:'' });
+  const [loading, setL]         = useState(false);
+  const [error, setErr]         = useState('');
+  const [success, setOk]        = useState('');
+  const [view, setView]         = useState(tab);
+  const [otp, setOtp]           = useState('');
+  const [resetToken, setRT]     = useState('');
+  // Track which OAuth providers are configured on the server
+  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => { setView(tab); }, [tab]);
-  useEffect(() => { loadGSI(); }, []);
+
+  // Check server-side OAuth availability on mount
+  useEffect(() => {
+    api('/oauth/providers')
+      .then(d => setGoogleEnabled(!!d?.google?.configured))
+      .catch(() => setGoogleEnabled(false));
+  }, []);
 
   /** Save token + company, reload so App.jsx picks up auth state */
   function afterLogin(d) {
     const token = d.token || d.access_token;
     localStorage.setItem('token', token);
     localStorage.setItem('company', JSON.stringify(d.company || {}));
-    window.location.reload(); // App.jsx shows Onboarding wizard if needed
+    window.location.reload();
   }
 
   async function handleGoogle() {
@@ -160,8 +160,8 @@ export default function AuthModal({ tab, onTabChange, onClose }) {
         </div>
       )}
 
-      {/* Google OAuth (login/register) */}
-      {(view==='login'||view==='register') && (
+      {/* Google OAuth — only shown if server has Google credentials configured */}
+      {(view==='login'||view==='register') && googleEnabled && (
         <div style={{ marginBottom:'1.2rem' }}>
           <button style={{ width:'100%', padding:'.78rem', borderRadius:10, cursor:'pointer', border:'1.5px solid rgba(255,255,255,.12)', background:'rgba(255,255,255,.06)', color:'#E2E8F0', fontWeight:600, fontSize:'.9rem', display:'flex', alignItems:'center', justifyContent:'center', gap:'.65rem' }}
             onClick={handleGoogle} disabled={loading}>

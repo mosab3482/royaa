@@ -31,9 +31,15 @@ scheduler_instance = None
 # ── Strip server info from every response ─────────────────────────────────────
 class RemoveServerHeaderMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        response: Response = await call_next(request)
-        response.headers["server"] = "royaa"
-        response.headers.pop("x-powered-by", None)
+        response = await call_next(request)
+        try:
+            response.headers["server"] = "royaa"
+        except Exception:
+            pass
+        try:
+            del response.headers["x-powered-by"]
+        except Exception:
+            pass
         return response
 
 
@@ -63,7 +69,8 @@ app = FastAPI(
 # ── Trusted hosts — reject requests with spoofed Host header ──────────────────
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=["royaa.site", "www.royaa.site", "localhost", "127.0.0.1"],
+    # wildcard allows Docker-internal traffic (container → container)
+    allowed_hosts=["royaa.site", "www.royaa.site", "localhost", "127.0.0.1", "*"],
 )
 
 # ── Hide server identity ───────────────────────────────────────────────────────
