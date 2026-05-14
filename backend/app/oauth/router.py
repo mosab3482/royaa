@@ -211,7 +211,11 @@ def authorize(
 
 @router.get("/{provider}/authorize-social")
 def authorize_social(provider: str):
-    """Generate OAuth URL for social login from register page (no auth required)."""
+    """Generate OAuth URL for social login from register page (no auth required).
+    
+    Uses minimal scopes (email + profile only) — no Gmail access.
+    This avoids the 'app not verified' warning for basic sign-in.
+    """
     if provider not in PROVIDERS:
         raise HTTPException(status_code=400, detail=f"Unknown provider: {provider}")
 
@@ -223,7 +227,15 @@ def authorize_social(provider: str):
             detail=f"{p['name']} OAuth is not configured. Add {provider.upper()}_CLIENT_ID to .env"
         )
 
-    scopes = " ".join(p["scopes"])
+    # ── Use MINIMAL scopes for social login (avoids Google verification warning) ──
+    if provider == "google":
+        # Only request email + profile — no Gmail access needed for login
+        scopes = "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile"
+    elif provider == "microsoft":
+        scopes = "openid profile email User.Read offline_access"
+    else:
+        scopes = " ".join(p["scopes"])
+
     redirect_uri = get_redirect_uri(provider)
     state = f"auth|{provider}"  # Special state for social login flow
 
