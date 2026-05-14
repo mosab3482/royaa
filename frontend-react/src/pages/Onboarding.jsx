@@ -18,11 +18,11 @@ const LANGS = [
 ];
 
 const EMAIL_PRESETS = [
-  { key: 'gmail',    label: 'Gmail',        imap: 'imap.gmail.com',     smtp: 'smtp.gmail.com',     port: 993, note: 'Use an App Password — not your main Gmail password.' },
-  { key: 'outlook',  label: 'Outlook/Hotmail', imap: 'outlook.office365.com', smtp: 'smtp.office365.com', port: 993, note: 'Use your Microsoft account email and password.' },
-  { key: 'zoho',     label: 'Zoho Mail',    imap: 'imap.zoho.com',      smtp: 'smtp.zoho.com',      port: 993, note: 'Enable IMAP in Zoho Mail settings first.' },
-  { key: 'yahoo',    label: 'Yahoo Mail',   imap: 'imap.mail.yahoo.com', smtp: 'smtp.mail.yahoo.com', port: 993, note: 'Generate an App Password from Yahoo security settings.' },
-  { key: 'custom',   label: 'Custom / Corporate', imap: '',              smtp: '',                   port: 993, note: 'Enter your company mail server details. Contact your IT team if unsure.' },
+  { key: 'gmail',   label: 'Gmail',             logo: 'https://logo.clearbit.com/gmail.com',   imap: 'imap.gmail.com',          smtp: 'smtp.gmail.com',          port: 993 },
+  { key: 'outlook', label: 'Outlook',            logo: 'https://logo.clearbit.com/outlook.com', imap: 'outlook.office365.com',   smtp: 'smtp.office365.com',      port: 993 },
+  { key: 'zoho',    label: 'Zoho Mail',          logo: 'https://logo.clearbit.com/zoho.com',    imap: 'imap.zoho.com',           smtp: 'smtp.zoho.com',           port: 993 },
+  { key: 'yahoo',   label: 'Yahoo Mail',         logo: 'https://logo.clearbit.com/yahoo.com',   imap: 'imap.mail.yahoo.com',     smtp: 'smtp.mail.yahoo.com',     port: 993 },
+  { key: 'custom',  label: 'Custom / Corporate', logo: null,                                    imap: '',                        smtp: '',                        port: 993 },
 ];
 
 const PROVIDER_GUIDE = {
@@ -229,7 +229,7 @@ export default function Onboarding({ company, onDone }) {
                   const active = preset === p.key;
                   return (
                     <button key={p.key} onClick={() => applyPreset(p.key)} style={{
-                      padding:'.65rem .4rem .55rem',
+                      padding:'.7rem .4rem .6rem',
                       borderRadius:11,
                       border:`1.5px solid ${active ? '#7C3AED' : 'rgba(255,255,255,.07)'}`,
                       background: active ? 'linear-gradient(135deg,rgba(124,58,237,.22),rgba(79,70,229,.14))' : 'rgba(255,255,255,.03)',
@@ -237,9 +237,12 @@ export default function Onboarding({ company, onDone }) {
                       fontWeight:700, fontSize:'.72rem', cursor:'pointer',
                       transition:'all .18s', textAlign:'center',
                       boxShadow: active ? '0 0 0 3px rgba(124,58,237,.15)' : 'none',
-                      display:'flex', flexDirection:'column', alignItems:'center', gap:'.28rem',
+                      display:'flex', flexDirection:'column', alignItems:'center', gap:'.3rem',
                     }}>
-                      <span style={{ fontSize:'1.25rem', lineHeight:1 }}>{p.icon}</span>
+                      {p.logo
+                        ? <img src={p.logo} alt={p.label} style={{ width:32, height:32, borderRadius:7, objectFit:'contain', background:'#fff', padding:2 }} />
+                        : <span style={{ width:32, height:32, borderRadius:7, background:'rgba(99,102,241,.15)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1.1rem' }}>🏢</span>
+                      }
                       <span style={{ lineHeight:1.2 }}>{p.label}</span>
                     </button>
                   );

@@ -7,7 +7,7 @@ const EMAIL_PRESETS = [
   {
     key: 'gmail',
     label: 'Gmail',
-    icon: '🔴',
+    logo: 'https://logo.clearbit.com/gmail.com',
     imap: 'imap.gmail.com',   smtp: 'smtp.gmail.com',
     iport: '993',             sport: '587',
     appPasswordUrl: 'https://myaccount.google.com/apppasswords',
@@ -21,8 +21,8 @@ const EMAIL_PRESETS = [
   },
   {
     key: 'outlook',
-    label: 'Outlook / Hotmail',
-    icon: '🔵',
+    label: 'Outlook',
+    logo: 'https://logo.clearbit.com/outlook.com',
     imap: 'outlook.office365.com', smtp: 'smtp.office365.com',
     iport: '993',                  sport: '587',
     appPasswordUrl: 'https://account.live.com/proofs/AppPassword',
@@ -37,7 +37,7 @@ const EMAIL_PRESETS = [
   {
     key: 'yahoo',
     label: 'Yahoo Mail',
-    icon: '🟣',
+    logo: 'https://logo.clearbit.com/yahoo.com',
     imap: 'imap.mail.yahoo.com', smtp: 'smtp.mail.yahoo.com',
     iport: '993',               sport: '587',
     appPasswordUrl: 'https://login.yahoo.com/account/security',
@@ -52,7 +52,7 @@ const EMAIL_PRESETS = [
   {
     key: 'zoho',
     label: 'Zoho Mail',
-    icon: '🟠',
+    logo: 'https://logo.clearbit.com/zoho.com',
     imap: 'imap.zoho.com', smtp: 'smtp.zoho.com',
     iport: '993',          sport: '587',
     appPasswordUrl: 'https://accounts.zoho.com/home#security/app-specific-password',
@@ -66,8 +66,8 @@ const EMAIL_PRESETS = [
   },
   {
     key: 'custom',
-    label: 'بريد مخصص / شركة',
-    icon: '🏢',
+    label: 'Custom / Corporate',
+    logo: null,
     imap: '', smtp: '',
     iport: '993', sport: '587',
     appPasswordUrl: null,
@@ -290,7 +290,7 @@ export default function Settings({ showToast }) {
                         const active = preset === p.key;
                         return (
                           <button key={p.key} onClick={() => applyPreset(p.key)} style={{
-                            padding: '.7rem .5rem .6rem',
+                            padding: '.75rem .5rem .6rem',
                             borderRadius: 12,
                             border: `1.5px solid ${active ? '#7C3AED' : 'rgba(255,255,255,.07)'}`,
                             background: active ? 'linear-gradient(135deg,rgba(124,58,237,.22),rgba(79,70,229,.14))' : 'rgba(255,255,255,.03)',
@@ -301,9 +301,12 @@ export default function Settings({ showToast }) {
                             transition: 'all .18s',
                             textAlign: 'center',
                             boxShadow: active ? '0 0 0 3px rgba(124,58,237,.15)' : 'none',
-                            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.3rem',
+                            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.35rem',
                           }}>
-                            <span style={{ fontSize: '1.3rem', lineHeight: 1 }}>{p.icon}</span>
+                            {p.logo
+                              ? <img src={p.logo} alt={p.label} style={{ width: 34, height: 34, borderRadius: 8, objectFit: 'contain', background: '#fff', padding: 2 }} />
+                              : <span style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(99,102,241,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>🏢</span>
+                            }
                             <span style={{ lineHeight: 1.2 }}>{p.label}</span>
                           </button>
                         );
