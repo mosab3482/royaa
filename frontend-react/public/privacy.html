@@ -1,51 +1,371 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy — Royaa</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap"
+    rel="stylesheet">
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #1e293b; }
-    h1 { font-size: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-top: 1.5rem; }
-    .muted { color: #64748b; font-size: 0.9rem; }
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --border: #1e1e2e;
+      --accent: #6e54f7;
+      --accent-soft: rgba(110, 84, 247, 0.12);
+      --text: #cac8d8;
+      --muted: #6a6880;
+      --heading: #ffffff;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 16px;
+      line-height: 1.85;
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(110, 84, 247, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(110, 84, 247, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10, 10, 15, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-family: 'Sora', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--heading);
+      letter-spacing: -0.5px;
+      text-decoration: none;
+    }
+
+    .logo span {
+      color: var(--accent);
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      margin-left: 28px;
+      transition: color 0.2s;
+      font-weight: 500;
+    }
+
+    nav a:hover {
+      color: var(--text);
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 64px 24px 100px;
+    }
+
+    .page-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(110, 84, 247, 0.25);
+      color: #a89ef7;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 100px;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      font-family: 'Sora', sans-serif;
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      color: var(--heading);
+      line-height: 1.2;
+      margin-bottom: 16px;
+      letter-spacing: -1.5px;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 56px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section {
+      margin-bottom: 52px;
+    }
+
+    h2 {
+      font-family: 'Sora', sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--heading);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      letter-spacing: -0.3px;
+    }
+
+    h2::before {
+      content: '';
+      display: inline-block;
+      width: 4px;
+      height: 20px;
+      background: var(--accent);
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    p {
+      margin-bottom: 14px;
+      color: var(--text);
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin-bottom: 14px;
+    }
+
+    ul li {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    ul li::before {
+      content: '›';
+      color: var(--accent);
+      font-size: 20px;
+      line-height: 1.4;
+      flex-shrink: 0;
+    }
+
+    .highlight-box {
+      background: var(--accent-soft);
+      border: 1px solid rgba(110, 84, 247, 0.2);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin: 20px 0;
+    }
+
+    .highlight-box p {
+      margin: 0;
+      color: #c4bef7;
+      font-size: 15px;
+    }
+
+    a {
+      color: #a89ef7;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    strong {
+      color: var(--heading);
+      font-weight: 600;
+    }
+
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 32px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    footer a {
+      color: var(--muted);
+    }
+
+    footer a:hover {
+      color: var(--text);
+    }
   </style>
 </head>
+
 <body>
-  <h1>Privacy Policy</h1>
-  <p class="muted">Last updated: May 13, 2026. Replace bracketed fields with your legal entity and contact before production.</p>
-  <p>This Privacy Policy describes how <strong>Royaa</strong> (“we”, “us”) collects, uses, and shares information when you use our AI-powered email automation service (the “Service”).</p>
 
-  <h2>Information we collect</h2>
-  <ul>
-    <li><strong>Account data:</strong> email address, name, and credentials you provide when you register.</li>
-    <li><strong>Mailbox data:</strong> when you connect Gmail, Microsoft Outlook, or similar via OAuth, we access only the scopes you approve (for example read and send mail as needed to provide auto-replies and inbox features).</li>
-    <li><strong>Usage and technical data:</strong> logs, device/browser type, and diagnostics to operate and secure the Service.</li>
-    <li><strong>Payment data:</strong> handled by our payment processors; we do not store full card numbers on our servers.</li>
-  </ul>
+  <header>
+    <a class="logo" href="/">Roy<span>aa</span></a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/terms.html">Terms of Service</a>
+    </nav>
+  </header>
 
-  <h2>How we use information</h2>
-  <p>We use the information above to provide, maintain, and improve the Service, including AI-assisted classification and replies, customer support, security, fraud prevention, and legal compliance.</p>
+  <main>
+    <div class="page-label">📄 Legal Document</div>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Last updated: May 2025 &nbsp;·&nbsp; royaa.site</p>
 
-  <h2>Sharing</h2>
-  <p>We may share data with subprocessors (for example hosting, email providers, AI inference APIs, and analytics) under agreements that require appropriate safeguards. We may disclose information if required by law.</p>
+    <div class="section">
+      <p>At <strong>Royaa</strong>, your privacy is our priority. This policy explains what information we collect, how
+        we use it, and how we protect it when you use our service at <a href="https://royaa.site">royaa.site</a>.</p>
+      <div class="highlight-box">
+        <p>By using Royaa, you agree to the practices described in this policy. If you disagree with any part of it,
+          please discontinue use of the service.</p>
+      </div>
+    </div>
 
-  <h2>Retention & security</h2>
-  <p>We retain information as long as needed to provide the Service and meet legal obligations. We use industry-standard safeguards; no method of transmission over the Internet is 100% secure.</p>
+    <div class="section">
+      <h2>1. Information We Collect</h2>
+      <p>We collect the following information when you register and use our service:</p>
+      <ul>
+        <li><strong>Account data:</strong> your name, email address, and encrypted password</li>
+        <li><strong>Email connection data:</strong> OAuth tokens for your Google or Microsoft account, used solely to
+          read and reply to messages on your behalf</li>
+        <li><strong>Uploaded files:</strong> documents describing your company, products, or communication style — used
+          to generate accurate AI responses</li>
+        <li><strong>Usage data:</strong> activity logs, login timestamps, and actions performed within the platform</li>
+        <li><strong>Email content:</strong> incoming messages processed by the system and outgoing replies sent on your
+          behalf</li>
+      </ul>
+    </div>
 
-  <h2>Your rights</h2>
-  <p>Depending on your location, you may have rights to access, correct, delete, or export your personal data, or to object to certain processing. Contact us at <strong>[your privacy email]</strong> to exercise these rights.</p>
+    <div class="section">
+      <h2>2. How We Use Your Information</h2>
+      <ul>
+        <li>To operate the service: read your incoming emails and generate AI-powered replies automatically</li>
+        <li>To personalize responses: use your uploaded documents to produce accurate replies that reflect your brand
+          voice</li>
+        <li>To improve the platform: analyze usage patterns to enhance performance and accuracy</li>
+        <li>To communicate with you: send account-related notifications and service updates via email</li>
+        <li>For security: detect suspicious activity and protect your account from unauthorized access</li>
+      </ul>
+    </div>
 
-  <h2>International transfers</h2>
-  <p>Your information may be processed in countries other than your own. Where required, we use appropriate transfer mechanisms.</p>
+    <div class="section">
+      <h2>3. Sharing Your Data</h2>
+      <p>We do not sell or trade your data. We may share your information only in the following cases:</p>
+      <ul>
+        <li><strong>Service providers:</strong> technical partners (AI infrastructure, cloud hosting) who are
+          contractually bound not to use your data for any other purpose</li>
+        <li><strong>Legal compliance:</strong> if required by a valid court order or applicable law</li>
+        <li><strong>Rights protection:</strong> if we suspect fraudulent or abusive use of the service</li>
+      </ul>
+    </div>
 
-  <h2>Children</h2>
-  <p>The Service is not directed at children under 16.</p>
+    <div class="section">
+      <h2>4. Access to Your Email</h2>
+      <div class="highlight-box">
+        <p>We access your email <strong>only</strong> for the purpose of operating the service: reading new incoming
+          messages and sending replies on your behalf. We do not read your emails for advertising purposes, and we do
+          not share email content with any third party beyond the technical operators of the service.</p>
+      </div>
+      <p>You can revoke Royaa's access at any time from your Google or Microsoft account security settings.</p>
+    </div>
 
-  <h2>Changes</h2>
-  <p>We may update this policy from time to time. We will post the updated version on this page and update the “Last updated” date.</p>
+    <div class="section">
+      <h2>5. Data Retention</h2>
+      <p>We retain your data for as long as your account remains active. When you delete your account, all associated
+        data will be permanently removed within <strong>30 days</strong> of your request, except where retention is
+        required by law.</p>
+    </div>
 
-  <h2>Contact</h2>
-  <p><strong>[Legal entity name]</strong><br />[Address]<br /><a href="mailto:[your privacy email]">[your privacy email]</a></p>
+    <div class="section">
+      <h2>6. Data Security</h2>
+      <ul>
+        <li>All data is encrypted in transit using HTTPS/TLS</li>
+        <li>Stored data is encrypted at rest</li>
+        <li>OAuth tokens are stored securely; we never store your email passwords directly</li>
+        <li>Regular security audits are performed on our systems</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>7. Your Rights</h2>
+      <p>You have the right at any time to:</p>
+      <ul>
+        <li>Request access to the personal data we hold about you</li>
+        <li>Request correction of any inaccurate information</li>
+        <li>Request deletion of your account and all associated data</li>
+        <li>Revoke Royaa's access to your email account</li>
+        <li>Export your data in a machine-readable format</li>
+      </ul>
+      <p>To exercise any of these rights, contact us at: <a href="mailto:support@royaa.site">support@royaa.site</a></p>
+    </div>
+
+    <div class="section">
+      <h2>8. Cookies</h2>
+      <p>We use only strictly necessary cookies to maintain your login session and ensure account security. We do not
+        use tracking, analytics, or advertising cookies.</p>
+    </div>
+
+    <div class="section">
+      <h2>9. Children's Privacy</h2>
+      <p>Royaa is intended for users aged 18 and older. We do not knowingly collect personal data from anyone under this
+        age. If we become aware of such data being collected, we will delete it promptly.</p>
+    </div>
+
+    <div class="section">
+      <h2>10. Changes to This Policy</h2>
+      <p>We may update this policy from time to time. We will notify you of any material changes via email or a
+        prominent in-app notice at least <strong>14 days</strong> before the changes take effect.</p>
+    </div>
+
+    <div class="section">
+      <h2>11. Contact Us</h2>
+      <p>For any questions or requests related to your privacy:</p>
+      <div class="highlight-box">
+        <p>📧 <a href="mailto:support@royaa.site">support@royaa.site</a><br>
+          🌐 <a href="https://royaa.site">royaa.site</a></p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>© 2025 Royaa &nbsp;·&nbsp; <a href="/privacy.html">Privacy Policy</a> &nbsp;·&nbsp; <a href="/terms.html">Terms
+        of Service</a> &nbsp;·&nbsp; <a href="mailto:support@royaa.site">support@royaa.site</a></p>
+  </footer>
+
 </body>
+
 </html>
