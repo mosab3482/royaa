@@ -212,8 +212,20 @@ def fetch_company_emails(
             subject = " ".join(decode_str(t, enc) for t, enc in subj_parts)
 
             sender = msg.get("From", "unknown")
-            message_id = msg.get("Message-ID", f"<{num.decode()}>").strip()
+            date_hdr = msg.get("Date", "")
+
+            # Build a stable message_id — fall back to a hash of key headers
+            message_id = msg.get("Message-ID", "").strip()
+            if not message_id:
+                import hashlib
+                raw_key = f"{sender}|{subject}|{date_hdr}"
+                message_id = f"<generated-{hashlib.md5(raw_key.encode()).hexdigest()}@mailai>"
+                logger.debug(f"[{imap_user}] Generated fallback message_id for email: {message_id}")
+
             body = get_body(msg)
+
+            # Mark as SEEN IMMEDIATELY — prevents re-fetch if processing fails below
+            mail.store(num, "+FLAGS", "\\Seen")
 
             emails.append({
                 "message_id": message_id,
@@ -221,9 +233,6 @@ def fetch_company_emails(
                 "subject": subject,
                 "body": body,
             })
-
-            # Mark as seen so it's not re-fetched next poll cycle
-            mail.store(num, "+FLAGS", "\\Seen")
 
         mail.logout()
 

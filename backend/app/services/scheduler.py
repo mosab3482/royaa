@@ -159,7 +159,7 @@ def process_company_emails(company: Company, db) -> None:
                 )
                 db.add(notif)
                 db.commit()
-                continue
+                continue  # do NOT increment counter for rate-limited skips
             else:
                 raise  # re-raise non-rate-limit errors
 
@@ -192,7 +192,7 @@ def process_company_emails(company: Company, db) -> None:
         db.add(email_obj)
         db.flush()
 
-        # Increment monthly usage counter
+        # Increment monthly usage counter (once per processed email)
         company.emails_used_this_month = (company.emails_used_this_month or 0) + 1
 
         sent = False

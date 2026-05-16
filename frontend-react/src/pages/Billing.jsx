@@ -140,7 +140,7 @@ export default function Billing({ showToast }) {
       </div>
 
       {/* Plan cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '1.5rem', marginBottom: '2rem' }}>
+      <div className="plans-grid">
         {PLANS.map(plan => {
           const isCurrent       = plan.id === data.plan;
           const isLoadingStripe = loading === 'stripe-' + plan.id;

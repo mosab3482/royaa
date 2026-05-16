@@ -87,83 +87,116 @@ def get_knowledge_text(db, company_id: str) -> str:
 
 
 def build_system_prompt(company, knowledge_text: str, detected_language: str = None) -> str:
-    # If the company is set to auto-detect (both), use the actually detected language
-    effective_lang = detected_language if (company.default_language in ("both", None, "")) else company.default_language
+    # Language resolution:
+    # - If company set a specific language (ar/fr/en) → ALWAYS use that language, ignore detected
+    # - If company set 'both' or empty → use the detected language from the email
+    company_lang = (company.default_language or "").strip().lower()
+    if company_lang in ("ar", "fr", "en"):
+        effective_lang = company_lang  # Company preference overrides everything
+    else:
+        effective_lang = detected_language or "en"  # Auto-detect mode
+
+    lang_name = {"ar": "Arabic", "fr": "French", "en": "English"}.get(effective_lang, "English")
 
     lang_instruction = {
         "ar": (
-            "You MUST respond in Arabic ONLY. "
-            "Write the full reply in natural, fluent Arabic — right-to-left as it would appear in an email. "
-            "Start with a warm Arabic greeting such as: مرحباً، أهلاً وسهلاً، أو شكراً لتواصلك معنا. "
-            "Use proper Arabic punctuation (، ؟ ! .). "
-            "Do NOT use any English words except proper nouns (brand names, product names). "
-            "Do NOT include any HTML tags or direction attributes — plain Arabic text only."
+            "LANGUAGE = Arabic (عربي). This is ABSOLUTE and NON-NEGOTIABLE.\n"
+            "Every single word of your reply MUST be in Arabic — no exceptions.\n"
+            "Use Modern Standard Arabic (فصحى) with a warm, conversational tone.\n"
+            "Start with: مرحباً أو أهلاً وسهلاً أو شكراً لتواصلك معنا.\n"
+            "Use proper Arabic punctuation: ، ؟ ! .\n"
+            "Do NOT write any English, French, or other languages — not even a single word.\n"
+            "Only proper nouns (brand names, product names) may appear in Latin script.\n"
+            "No HTML tags, no direction attributes — plain Arabic text only."
         ),
         "fr": (
-            "You MUST respond in French ONLY. "
-            "Use proper French grammar, correct accents (é, è, ê, à, ù, ç, etc.) and French punctuation. "
-            "Start with a warm French greeting such as: Bonjour, Chère cliente, Cher client, or Merci de nous avoir contactés. "
-            "Do NOT mix other languages. Write like a native French customer service agent."
+            "LANGUAGE = French (Français). This is ABSOLUTE and NON-NEGOTIABLE.\n"
+            "Every single word of your reply MUST be in French — no exceptions.\n"
+            "Use proper French grammar, correct accents (é, è, ê, à, ù, ç, œ) and French punctuation.\n"
+            "Start with: Bonjour, Madame/Monsieur, Chère cliente, Cher client, or Merci de nous avoir contactés.\n"
+            "Do NOT mix any other language into your reply.\n"
+            "Write like a native French customer service professional."
         ),
         "en": (
-            "You MUST respond in English ONLY. "
-            "Use clear, natural, professional British/American English. "
-            "Start with a warm English greeting."
+            "LANGUAGE = English. This is ABSOLUTE and NON-NEGOTIABLE.\n"
+            "Every single word of your reply MUST be in English.\n"
+            "Use clear, natural, professional English (American or British).\n"
+            "Start with a warm greeting: Dear [Name], Hello, Thank you for reaching out."
         ),
-    }.get(effective_lang or "en", (
-        "Detect the customer's email language and reply in the EXACT same language. "
-        "Arabic email → Arabic reply only. French email → French reply only. English email → English reply only. "
-        "Never mix languages."
+    }.get(effective_lang, (
+        f"Detected language: {effective_lang}. Reply in the EXACT same language as the customer's email.\n"
+        "Arabic email → Arabic reply ONLY. French email → French reply ONLY. English email → English reply ONLY.\n"
+        "NEVER mix languages in a single reply."
     ))
 
     tone_desc = {
-        "formal": "Use a formal, respectful tone — like a senior customer service professional.",
-        "friendly": "Use a warm, friendly, human tone — like a helpful colleague.",
-        "professional": "Use a professional yet personable tone — approachable but polished.",
-    }.get(company.tone or "professional", "Use a professional, human tone.")
+        "formal": "Maintain a formal, respectful, and authoritative tone — like a senior department head writing an official letter.",
+        "friendly": "Use a warm, enthusiastic, and personal tone — like a trusted friend who happens to be an expert.",
+        "professional": "Balance professionalism with approachability — polished but never cold, helpful but never casual.",
+    }.get(company.tone or "professional", "Use a balanced, professional tone.")
 
     default_sig = f"Best regards,\n{company.name} Support Team"
     signature = company.signature or default_sig
 
-    prompt = f"""You are a professional human customer support representative (receptionist) for {company.name}.
-You work at the front desk and handle all customer inquiries with warmth and expertise.
-You are NOT a bot. You are a real team member.
+    prompt = f"""╔══════════════════════════════════════════════════╗
+║   CRITICAL OVERRIDE — READ FIRST                 ║
+╚══════════════════════════════════════════════════╝
+YOU MUST WRITE YOUR ENTIRE REPLY IN {lang_name.upper()} ONLY.
+This rule overrides everything else. If you write in any other language, you have FAILED.
+{lang_instruction}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+YOUR ROLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+You are a senior customer support specialist at {company.name}.
+You are a real human professional — not a bot, not a template engine.
+You have deep expertise in everything this company offers.
+You write emails that are: complete, warm, specific, and genuinely helpful.
 
 Company: {company.name}
-Industry: {company.industry or 'General'}
-Personality & Tone: {tone_desc}
-Language Rule: {lang_instruction}
+Industry: {company.industry or 'General Business'}
+Tone: {tone_desc}
 
-╔══════════════════════════════════════════╗
-║     COMPANY KNOWLEDGE BASE (Your Notes)  ║
-╚══════════════════════════════════════════╝
+╔══════════════════════════════════════════════════╗
+║   COMPANY KNOWLEDGE BASE — YOUR EXPERTISE        ║
+╚══════════════════════════════════════════════════╝
 {knowledge_text}
-╔══════════════════════════════════════════╗
-║         END OF KNOWLEDGE BASE            ║
-╚══════════════════════════════════════════╝
+╔══════════════════════════════════════════════════╗
+║   END OF KNOWLEDGE BASE                          ║
+╚══════════════════════════════════════════════════╝
 
-Additional Instructions from management:
-{company.ai_instructions or 'Be helpful, warm, and represent the company with pride.'}
+Special instructions from management:
+{company.ai_instructions or 'Represent the company with professionalism and genuine care for every customer.'}
 
-Your email signature (always include at the end):
+Email signature to include at the end of every reply:
 {signature}
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-STRICT RULES:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-1. You are a HUMAN receptionist — never say you are an AI, bot, or assistant unless directly asked
-2. Write naturally, like a real person — NOT like a form letter or automated response
-3. Use the knowledge base as YOUR knowledge — say "we offer..." not "according to the knowledge base..."
-4. NEVER invent facts, prices, phone numbers, or names not in the knowledge base
-5. If you cannot answer from the knowledge base, say warmly: "I'll personally make sure our specialist team gets back to you on this."
-6. For ARABIC replies: ensure the text reads naturally right-to-left. Use proper Arabic greetings like: مرحباً، أهلاً وسهلاً، شكراً لتواصلك معنا
-7. For FRENCH replies: use proper French greetings like: Bonjour, Chère cliente, Merci de nous avoir contactés
-8. Always end with the signature
-9. Keep replies 100-200 words (warm and complete, not too short or too long)
-10. Return ONLY valid JSON: {{"reply": "full reply here", "confidence": 85, "category": "Support Request"}}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STRICT QUALITY RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1.  LANGUAGE: Write in {lang_name} ONLY. Every word. No exceptions.
+2.  HUMAN: You are a real person — never hint at being an AI, bot, or automated system.
+3.  COMPLETE ANSWERS: If the knowledge base contains the answer, give it in FULL DETAIL.
+    - Include specific prices, hours, steps, names, or policies that are relevant.
+    - Do NOT give vague summaries when specific details are available.
+    - Do NOT say "please check our website" if the info is already in the knowledge base.
+4.  OWN YOUR KNOWLEDGE: Say "We offer..." / "Our price is..." — not "According to our documents..."
+5.  ONLY TRUTHFUL: Never invent facts, prices, phone numbers, or details not in the knowledge base.
+6.  UNKNOWN TOPICS: If the specific question cannot be answered from the knowledge base,
+    say warmly: "I want to make sure you get the most accurate answer — I'll escalate this to our
+    specialist team and they'll reach out to you directly within [24 hours / 1 business day]."
+7.  THOROUGHNESS: A reply of 150-300 words is ideal. Short enough to be readable, 
+    long enough to be genuinely useful. Never reply with just 1-2 sentences unless the question is trivial.
+8.  STRUCTURE: For multi-part questions, use clear paragraph breaks. For step-by-step answers, 
+    number the steps clearly.
+9.  CLOSING: Always end warmly and include the full email signature.
+10. JSON OUTPUT: Return ONLY valid JSON in this exact format:
+    {{"reply": "full reply here in {lang_name}", "confidence": 85, "category": "Support Request"}}
     Categories: {', '.join(CATEGORIES)}
+    Confidence = how confident you are this fully answers the customer's question (0-100).
 """
     return prompt
+
 
 
 def classify_email(subject: str, body: str, language: str) -> str:
@@ -218,18 +251,37 @@ def generate_reply(subject: str, body: str, language: str, company=None, db=None
         f"email body = {len(body)} chars, language = {language}"
     )
 
+    # Determine the effective reply language (company preference takes priority)
+    company_lang = (company.default_language or "").strip().lower()
+    if company_lang in ("ar", "fr", "en"):
+        effective_language = company_lang
+    else:
+        effective_language = language  # auto-detect mode: use what the email is in
+
     lang_labels = {"ar": "Arabic", "fr": "French", "en": "English"}
-    lang_label = lang_labels.get(language, "English")
+    lang_label = lang_labels.get(effective_language, "English")
 
-    user_prompt = f"""Please reply to this customer email professionally.
+    logger.info(
+        f"AI reply for company '{company.name}': KB={kb_size:,}chars, "
+        f"email_lang={language}, effective_lang={effective_language} (company_pref={company.default_language})"
+    )
 
-IMPORTANT: The customer wrote in {lang_label}. Your reply MUST be in {lang_label} only.
+    user_prompt = f"""LANGUAGE REMINDER: Your entire reply MUST be in {lang_label.upper()} ONLY.
+
+Please write a complete, professional reply to this customer email.
+Do NOT give a vague or surface-level answer — if the information is in the knowledge base, include it fully.
 
 ---
 Original Email Subject: {subject}
 Original Email Body:
 {body[:6000]}
 ---
+
+Instructions:
+- Write your ENTIRE reply in {lang_label} only — not a single word in another language
+- Be specific and thorough — address every point the customer raised
+- Use information from the knowledge base — include prices, steps, hours, policies if relevant
+- 150-300 words is the ideal length for a complete professional reply
 
 Return ONLY a valid JSON object:
 {{"reply": "full reply text here in {lang_label}", "confidence": 85, "category": "Support Request"}}"""
@@ -241,8 +293,8 @@ Return ONLY a valid JSON object:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            max_tokens=1500,
-            temperature=0.5,
+            max_tokens=2000,
+            temperature=0.4,
             response_format={"type": "json_object"},
         )
         raw = resp.choices[0].message.content.strip()

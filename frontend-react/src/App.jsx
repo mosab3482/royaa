@@ -184,9 +184,14 @@ export default function App() {
         {/* Topbar */}
         <div className="topbar">
           <div style={{ fontWeight:800, fontSize:'1rem', color:'#7C3AED', letterSpacing:'-.01em' }}>✦ Royaa</div>
-          <div className="notif-btn" onClick={() => setPage('notifications')} title="Notifications">
-            🔔
-            {unread > 0 && <span className="notif-dot" />}
+          <div style={{ display:'flex', alignItems:'center', gap:'1rem' }}>
+            {company?.name && (
+              <span className="topbar-company">{company.name}</span>
+            )}
+            <div className="notif-btn" onClick={() => setPage('notifications')} title="Notifications">
+              🔔
+              {unread > 0 && <span className="notif-dot" />}
+            </div>
           </div>
         </div>
 
