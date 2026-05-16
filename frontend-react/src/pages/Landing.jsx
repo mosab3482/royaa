@@ -18,21 +18,41 @@ const FEATURES = [
   { icon: '🔒', title: 'Enterprise Security', desc: 'OAuth 2.0 email connections, AES-256 encryption at rest, TLS 1.3 in transit. Your data stays yours.' },
 ];
 
-const TESTIMONIALS = [
-  { name: 'Ahmed Al-Zahrani', role: 'Customer Service Manager, E-commerce', text: 'We used to spend 5 hours daily on emails. With Royaa, our team now focuses entirely on sales and growth.' },
-  { name: 'Sara M.', role: 'Operations Lead, SaaS Startup', text: 'Royaa replies faster than any human. Our response time dropped from 4 hours to under 30 seconds.' },
-  { name: 'Karim Ben Youssef', role: 'Founder, Consulting Firm', text: 'The replies are so professional that clients can\'t tell it\'s AI. We saved the cost of 3 full-time employees.' },
+const HOW_IT_WORKS = [
+  { step: '01', icon: '📧', title: 'Connect Your Inbox', desc: 'Link Gmail, Outlook, Yahoo, or any IMAP email in under 2 minutes — no technical skills needed.' },
+  { step: '02', icon: '📚', title: 'Train the AI', desc: 'Upload your product docs, FAQs, or price lists. The AI learns your business and speaks in your voice.' },
+  { step: '03', icon: '⚡', title: 'Watch It Work', desc: 'The AI reads every incoming email, classifies it, and replies professionally — in under 30 seconds, 24/7.' },
+];
+
+const COMPARE = [
+  { feature: 'Auto-reply in < 30 seconds', royaa: true,  fresh: false, zen: false, human: false },
+  { feature: 'Arabic / RTL support',        royaa: true,  fresh: '⚠️', zen: '⚠️', human: true  },
+  { feature: 'Works 24/7 without breaks',   royaa: true,  fresh: false, zen: false, human: false },
+  { feature: 'Knowledge Base training',     royaa: true,  fresh: true,  zen: true,  human: false },
+  { feature: 'Monthly cost (starter)',      royaa: '$29', fresh: '$19/agent', zen: '$55/agent', human: '$800+' },
+  { feature: 'Setup time',                  royaa: '2 min', fresh: 'Days', zen: 'Days', human: 'Weeks' },
+];
+
+const FAQS = [
+  { q: 'Will my customers know it\'s AI?', a: 'No. Royaa writes in a natural, human tone using your company voice and knowledge base. Customers experience it as a professional staff member.' },
+  { q: 'Does it really support Arabic?', a: 'Yes — full RTL support with proper formatting. It auto-detects Arabic, English, or French and replies in the same language.' },
+  { q: 'What if the AI is unsure?', a: 'You set a Confidence Threshold (default 80%). Below that, the email lands in your inbox for manual review — you always stay in control.' },
+  { q: 'Can I edit replies before sending?', a: 'Absolutely. Every AI draft appears in your inbox. You can edit, regenerate in a different language, escalate, or delete before sending.' },
+  { q: 'What email providers are supported?', a: 'Gmail, Outlook, Yahoo, Zoho, and any custom IMAP/SMTP server — including corporate hosting like cPanel and DirectAdmin.' },
+  { q: 'Is there a free trial?', a: 'Yes — 14 days free, no credit card required. You get full access to test everything before committing.' },
 ];
 
 export default function Landing({ onLogin }) {
   const [modal, setModal] = useState(null);
   const [authTab, setAuthTab] = useState('register');
-  const [animIdx, setAnimIdx] = useState(0);
+  const [faqOpen, setFaqOpen] = useState(null);
+  const [emails, setEmails] = useState(50);
+  const [mins, setMins] = useState(5);
+  const [wage, setWage] = useState(800);
 
-  useEffect(() => {
-    const t = setInterval(() => setAnimIdx(i => (i + 1) % TESTIMONIALS.length), 4500);
-    return () => clearInterval(t);
-  }, []);
+  const hoursMonth = (emails * mins) / 60;
+  const costMonth  = ((wage / 160) * hoursMonth).toFixed(0);
+  const saving     = (costMonth - 29).toFixed(0);
 
   function openAuth(tab) { setAuthTab(tab); setModal('auth'); }
 
@@ -139,22 +159,101 @@ export default function Landing({ onLogin }) {
         </div>
       </section>
 
-      {/* ── Testimonials ── */}
-      <section style={{ padding: '4rem 6%', background: 'rgba(255,255,255,.02)' }}>
-        <h2 style={{ textAlign: 'center', fontSize: '1.8rem', fontWeight: 800, color: '#F1F5F9', marginBottom: '2.5rem' }}>What Our Customers Say</h2>
-        <div style={{ maxWidth: 680, margin: '0 auto', position: 'relative', minHeight: 170 }}>
-          {TESTIMONIALS.map((t, i) => (
-            <div key={i} style={{ position: i === animIdx ? 'relative' : 'absolute', opacity: i === animIdx ? 1 : 0, transition: 'opacity .6s', top: 0, left: 0, right: 0, background: 'rgba(124,58,237,.08)', border: '1px solid rgba(124,58,237,.25)', borderRadius: 20, padding: '2rem', textAlign: 'center' }}>
-              <p style={{ fontSize: '1.05rem', color: '#C4B5FD', fontStyle: 'italic', lineHeight: 1.8, marginBottom: '1.2rem' }}>"{t.text}"</p>
-              <div style={{ fontWeight: 700, color: '#F1F5F9', fontSize: '.9rem' }}>{t.name}</div>
-              <div style={{ color: '#64748B', fontSize: '.82rem', marginTop: '.2rem' }}>{t.role}</div>
+      {/* ── How It Works ── */}
+      <section style={{ padding: '5rem 6%', background: 'rgba(255,255,255,.015)' }}>
+        <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
+          <div style={{ display:'inline-block', background:'rgba(124,58,237,.15)', border:'1px solid rgba(124,58,237,.3)', borderRadius:20, padding:'.3rem .9rem', fontSize:'.75rem', fontWeight:700, color:'#C4B5FD', marginBottom:'1rem', textTransform:'uppercase', letterSpacing:'.08em' }}>How It Works</div>
+          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#F1F5F9', marginBottom: '.7rem' }}>Up and running in under 5 minutes</h2>
+          <p style={{ color: '#64748B', fontSize: '.95rem' }}>No developers needed. No complex setup. Just connect and go.</p>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem', maxWidth: 960, margin: '0 auto', position: 'relative' }}>
+          {HOW_IT_WORKS.map((h, i) => (
+            <div key={h.step} style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(124,58,237,.2)', borderRadius: 20, padding: '2.2rem 1.8rem', position: 'relative', overflow: 'hidden' }}>
+              <div style={{ position:'absolute', top:16, right:20, fontSize:'3.5rem', fontWeight:900, color:'rgba(124,58,237,.1)', lineHeight:1, fontFamily:'monospace' }}>{h.step}</div>
+              <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>{h.icon}</div>
+              <h3 style={{ fontWeight: 700, fontSize: '1.1rem', color: '#F1F5F9', marginBottom: '.6rem' }}>{h.title}</h3>
+              <p style={{ fontSize: '.88rem', color: '#64748B', lineHeight: 1.75 }}>{h.desc}</p>
+              {i < HOW_IT_WORKS.length - 1 && (
+                <div style={{ display:'none' }} className="how-arrow" />
+              )}
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem', marginTop: '1.5rem' }}>
-          {TESTIMONIALS.map((_, i) => (
-            <div key={i} onClick={() => setAnimIdx(i)} style={{ width: i === animIdx ? 24 : 8, height: 8, borderRadius: 4, background: i === animIdx ? '#7C3AED' : 'rgba(255,255,255,.2)', cursor: 'pointer', transition: 'all .3s' }} />
-          ))}
+      </section>
+
+      {/* ── ROI Calculator ── */}
+      <section style={{ padding: '5rem 6%' }}>
+        <div style={{ maxWidth: 820, margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+            <div style={{ display:'inline-block', background:'rgba(16,185,129,.12)', border:'1px solid rgba(16,185,129,.3)', borderRadius:20, padding:'.3rem .9rem', fontSize:'.75rem', fontWeight:700, color:'#34D399', marginBottom:'1rem', textTransform:'uppercase', letterSpacing:'.08em' }}>💰 ROI Calculator</div>
+            <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#F1F5F9', marginBottom: '.7rem' }}>How much is email costing you?</h2>
+            <p style={{ color: '#64748B', fontSize: '.95rem' }}>Drag the sliders to see your real monthly savings with Royaa.</p>
+          </div>
+          <div style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)', borderRadius: 24, padding: '2.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+              {[
+                { label: 'Emails per day', val: emails, set: setEmails, min: 5, max: 500, unit: '' },
+                { label: 'Minutes to write one reply', val: mins, set: setMins, min: 1, max: 30, unit: ' min' },
+                { label: 'Monthly salary of responder', val: wage, set: setWage, min: 200, max: 5000, unit: '$' },
+              ].map(({ label, val, set, min, max, unit }) => (
+                <div key={label}>
+                  <div style={{ display:'flex', justifyContent:'space-between', marginBottom:'.5rem' }}>
+                    <span style={{ fontSize: '.85rem', color: '#94A3B8', fontWeight: 600 }}>{label}</span>
+                    <span style={{ fontSize: '.95rem', color: '#A78BFA', fontWeight: 800 }}>{unit === '$' ? '$' : ''}{val.toLocaleString()}{unit !== '$' ? unit : ''}</span>
+                  </div>
+                  <input type="range" min={min} max={max} value={val} onChange={e => set(Number(e.target.value))}
+                    style={{ width: '100%', accentColor: '#7C3AED', cursor: 'pointer' }} />
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', justifyContent: 'center' }}>
+              {[
+                { label: 'Hours spent on email / month', val: hoursMonth.toFixed(1) + ' hrs', color: '#F59E0B' },
+                { label: 'Cost of email replies / month', val: '$' + costMonth, color: '#EF4444' },
+                { label: 'Royaa subscription', val: '$29 / mo', color: '#64748B' },
+                { label: '💰 Net saving with Royaa', val: saving > 0 ? '$' + saving + ' / mo' : 'Already saving!', color: '#34D399' },
+              ].map(({ label, val, color }) => (
+                <div key={label} style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 14, padding: '1rem 1.3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '.82rem', color: '#94A3B8' }}>{label}</span>
+                  <span style={{ fontSize: '1rem', fontWeight: 800, color }}>{val}</span>
+                </div>
+              ))}
+              <button onClick={() => openAuth('register')} style={{ marginTop: '.5rem', background: 'linear-gradient(135deg,#7C3AED,#4F46E5)', border: 'none', color: '#fff', borderRadius: 12, padding: '.85rem', cursor: 'pointer', fontWeight: 800, fontSize: '.95rem', boxShadow: '0 4px 20px rgba(124,58,237,.4)', fontFamily: 'inherit' }}>
+                Save ${saving > 0 ? saving : '—'} / month → Start Free
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Comparison Table ── */}
+      <section style={{ padding: '5rem 6%', background: 'rgba(255,255,255,.015)' }}>
+        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#F1F5F9', marginBottom: '.7rem' }}>Why teams choose Royaa</h2>
+          <p style={{ color: '#64748B', fontSize: '.95rem' }}>Compared to traditional helpdesk tools and human agents</p>
+        </div>
+        <div style={{ maxWidth: 860, margin: '0 auto', overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.88rem' }}>
+            <thead>
+              <tr>
+                {['Feature', '✦ Royaa', 'Freshdesk', 'Zendesk', 'Human Agent'].map((h, i) => (
+                  <th key={h} style={{ padding: '.9rem 1rem', textAlign: i === 0 ? 'left' : 'center', fontSize: '.78rem', fontWeight: 700, color: i === 1 ? '#A78BFA' : '#64748B', borderBottom: '2px solid rgba(255,255,255,.08)', background: i === 1 ? 'rgba(124,58,237,.08)' : 'transparent', borderRadius: i === 1 ? '12px 12px 0 0' : 0, whiteSpace: 'nowrap' }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE.map((row, ri) => (
+                <tr key={ri}>
+                  <td style={{ padding: '.85rem 1rem', color: '#94A3B8', borderBottom: '1px solid rgba(255,255,255,.06)', fontWeight: 500 }}>{row.feature}</td>
+                  {[row.royaa, row.fresh, row.zen, row.human].map((v, ci) => (
+                    <td key={ci} style={{ padding: '.85rem 1rem', textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,.06)', background: ci === 0 ? 'rgba(124,58,237,.05)' : 'transparent', fontWeight: ci === 0 ? 700 : 400, color: ci === 0 ? '#A78BFA' : '#64748B' }}>
+                      {v === true ? '✅' : v === false ? '❌' : v}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -178,14 +277,33 @@ export default function Landing({ onLogin }) {
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem', flex: 1 }}>
                 {p.features.map(f => <li key={f} style={{ fontSize: '.87rem', color: '#94A3B8' }}>✅ {f}</li>)}
               </ul>
-              <button onClick={() => openAuth('register')}
-                style={{ background: p.popular ? 'linear-gradient(135deg,#7C3AED,#4F46E5)' : 'none', border: p.popular ? 'none' : '1.5px solid rgba(255,255,255,.2)', color: '#fff', borderRadius: 10, padding: '.75rem 1rem', cursor: 'pointer', fontWeight: 700, fontSize: '.9rem', boxShadow: p.popular ? '0 4px 16px rgba(124,58,237,.4)' : 'none', fontFamily: 'inherit' }}>
-                Get Started
-              </button>
+              <button onClick={() => openAuth('register')} style={{ background: p.popular ? 'linear-gradient(135deg,#7C3AED,#4F46E5)' : 'none', border: p.popular ? 'none' : '1.5px solid rgba(255,255,255,.2)', color: '#fff', borderRadius: 10, padding: '.75rem 1rem', cursor: 'pointer', fontWeight: 700, fontSize: '.9rem', boxShadow: p.popular ? '0 4px 16px rgba(124,58,237,.4)' : 'none', fontFamily: 'inherit' }}>Get Started</button>
             </div>
           ))}
         </div>
       </section>
+
+      {/* ── FAQ ── */}
+      <section style={{ padding: '5rem 6%', background: 'rgba(255,255,255,.015)' }}>
+        <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
+          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#F1F5F9', marginBottom: '.7rem' }}>Frequently Asked Questions</h2>
+          <p style={{ color: '#64748B', fontSize: '.95rem' }}>Everything you need to know before getting started</p>
+        </div>
+        <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '.8rem' }}>
+          {FAQS.map((f, i) => (
+            <div key={i} style={{ background: 'rgba(255,255,255,.04)', border: `1px solid ${faqOpen === i ? 'rgba(124,58,237,.4)' : 'rgba(255,255,255,.07)'}`, borderRadius: 14, overflow: 'hidden', transition: 'border-color .2s' }}>
+              <button onClick={() => setFaqOpen(faqOpen === i ? null : i)} style={{ width: '100%', padding: '1.2rem 1.4rem', background: 'none', border: 'none', color: '#F1F5F9', fontWeight: 600, fontSize: '.95rem', textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', fontFamily: 'inherit' }}>
+                <span>{f.q}</span>
+                <span style={{ color: '#7C3AED', fontSize: '1.2rem', transition: 'transform .2s', transform: faqOpen === i ? 'rotate(45deg)' : 'none', flexShrink: 0 }}>+</span>
+              </button>
+              {faqOpen === i && (
+                <div style={{ padding: '0 1.4rem 1.2rem', color: '#94A3B8', fontSize: '.9rem', lineHeight: 1.75 }}>{f.a}</div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
 
       {/* ── Final CTA ── */}
       <section style={{ textAlign: 'center', padding: '5rem 6%' }}>
