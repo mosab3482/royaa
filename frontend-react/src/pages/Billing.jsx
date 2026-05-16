@@ -4,16 +4,41 @@ import { api } from '../api';
 
 const PLANS = [
   {
-    id: 'trial', icon: '🆓', name: 'Free Trial', price: '$0', period: '/14 days',
-    features: ['100 emails / month', '1 knowledge file', 'AI auto-replies', 'Email dashboard', '❌ Priority support', '❌ Analytics'],
+    id: 'free',
+    icon: '🆓',
+    name: 'Free',
+    price: '$0',
+    period: 'forever',
+    desc: 'Perfect to try Royaa risk-free',
+    features: ['50 emails / month', 'AI auto-replies', 'Live inbox dashboard', '1 knowledge file', 'Email support'],
   },
   {
-    id: 'basic', icon: '⚡', name: 'Basic', price: '$29', period: '/month',
-    features: ['500 emails / month', '10 knowledge files', 'AI auto-replies', 'Email dashboard', 'Priority support', 'Analytics'],
+    id: 'starter',
+    icon: '⚡',
+    name: 'Starter',
+    price: '$19',
+    period: '/month',
+    desc: 'For small teams handling daily support',
+    features: ['300 emails / month', 'AI auto-replies', 'Full inbox dashboard', '5 knowledge files', 'Priority support', 'Analytics'],
   },
   {
-    id: 'pro', icon: '🚀', name: 'Pro', price: '$79', period: '/month', popular: true,
-    features: ['Unlimited emails', 'Unlimited knowledge files', 'AI auto-replies', 'Email dashboard', '24/7 Priority support', 'Advanced analytics'],
+    id: 'growth',
+    icon: '🚀',
+    name: 'Growth',
+    price: '$49',
+    period: '/month',
+    popular: true,
+    desc: 'The smart choice for growing businesses',
+    features: ['2,000 emails / month', 'AI auto-replies', 'Full inbox + analytics', 'Unlimited knowledge files', '24/7 priority support', 'Custom AI instructions', 'Reply language control'],
+  },
+  {
+    id: 'business',
+    icon: '🏢',
+    name: 'Business',
+    price: '$99',
+    period: '/month',
+    desc: 'For teams that need full control',
+    features: ['Unlimited emails', 'Everything in Growth', 'Multi-user access', 'API access', 'Dedicated support', 'SLA guarantee'],
   },
 ];
 
@@ -145,47 +170,33 @@ export default function Billing({ showToast }) {
           const isCurrent       = plan.id === data.plan;
           const isLoadingStripe = loading === 'stripe-' + plan.id;
           const isLoadingPaypal = loading === 'paypal-' + plan.id;
+          const isFree          = plan.id === 'free';
           return (
             <div key={plan.id} className={`plan-card ${plan.popular ? 'featured' : ''} ${isCurrent ? 'current' : ''}`}>
               {isCurrent && <div className="plan-badge current">✓ Current Plan</div>}
               {plan.popular && !isCurrent && <div className="plan-badge popular">🌟 Most Popular</div>}
-              <div style={{ fontSize: '2.2rem' }}>{plan.icon}</div>
+              <div style={{ fontSize: '2rem' }}>{plan.icon}</div>
               <div className="plan-name">{plan.name}</div>
+              {plan.desc && <div style={{ fontSize: '.78rem', color: 'var(--sub)', marginTop: '-.3rem' }}>{plan.desc}</div>}
               <div className="plan-price">{plan.price}<span>{plan.period}</span></div>
               <ul className="plan-features">
-                {plan.features.map(f => <li key={f}>{f.startsWith('❌') ? f : '✅ ' + f}</li>)}
+                {plan.features.map(f => <li key={f} style={{ display:'flex', gap:'.4rem', alignItems:'flex-start' }}><span style={{ color:'var(--green)', flexShrink:0 }}>✓</span>{f}</li>)}
               </ul>
 
-              {!isCurrent && plan.id !== 'trial' && (
+              {!isCurrent && !isFree && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>
-                  {/* Stripe */}
-                  <button
-                    className="btn btn-primary"
-                    style={{ width: '100%', opacity: isLoadingStripe ? .6 : 1 }}
-                    onClick={() => payStripe(plan.id)}
-                    disabled={!!loading}
-                  >
+                  <button className="btn btn-primary" style={{ width: '100%', opacity: isLoadingStripe ? .6 : 1 }} onClick={() => payStripe(plan.id)} disabled={!!loading}>
                     {isLoadingStripe ? '⏳ Redirecting…' : `💳 Pay by Card — ${plan.price}/mo`}
                   </button>
-
-                  {/* PayPal */}
-                  <button
-                    className="btn-paypal"
-                    onClick={() => payPaypal(plan.id)}
-                    disabled={!!loading}
-                    style={{ opacity: isLoadingPaypal ? .6 : 1 }}
-                  >
-                    <img
-                      src="https://www.paypalobjects.com/webstatic/mktg/logo/pp_cc_mark_37x23.jpg"
-                      height={16} alt="PayPal"
-                    />
+                  <button className="btn-paypal" onClick={() => payPaypal(plan.id)} disabled={!!loading} style={{ opacity: isLoadingPaypal ? .6 : 1 }}>
+                    <img src="https://www.paypalobjects.com/webstatic/mktg/logo/pp_cc_mark_37x23.jpg" height={16} alt="PayPal" />
                     {isLoadingPaypal ? '⏳ Redirecting to PayPal…' : 'Pay with PayPal'}
                   </button>
                 </div>
               )}
 
-              {isCurrent  && <button className="btn btn-outline" disabled style={{ opacity: .45 }}>✓ Active Plan</button>}
-              {!isCurrent && plan.id === 'trial' && <button className="btn btn-outline" disabled style={{ opacity: .45 }}>Free</button>}
+              {isCurrent && <button className="btn btn-outline" disabled style={{ opacity: .45 }}>✓ Active Plan</button>}
+              {!isCurrent && isFree && <button className="btn btn-outline" disabled style={{ opacity: .45 }}>Free Forever</button>}
             </div>
           );
         })}

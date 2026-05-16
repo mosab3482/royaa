@@ -261,26 +261,29 @@ export default function Landing({ onLogin }) {
       <section style={{ padding: '5rem 6%' }}>
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
           <div style={{ display: 'inline-block', background: 'rgba(124,58,237,.15)', border: '1px solid rgba(124,58,237,.3)', borderRadius: 20, padding: '.3rem .9rem', fontSize: '.75rem', fontWeight: 700, color: '#C4B5FD', marginBottom: '1rem', textTransform: 'uppercase', letterSpacing: '.08em' }}>Transparent Pricing</div>
-          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#F1F5F9', marginBottom: '.7rem' }}>Choose Your Growth Plan</h2>
-          <p style={{ color: '#64748B', fontSize: '.95rem' }}>No hidden fees. Cancel anytime. Start free for 14 days.</p>
+          <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#F1F5F9', marginBottom: '.7rem' }}>Simple, Honest Pricing</h2>
+          <p style={{ color: '#64748B', fontSize: '.95rem' }}>Start free forever. Upgrade only when you need to. No contracts, cancel anytime.</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem', maxWidth: 900, margin: '0 auto' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.2rem', maxWidth: 1000, margin: '0 auto' }}>
           {[
-            { name: 'Starter', price: 'Free', period: '14-day trial', features: ['100 emails / month', 'AI auto-replies', 'Email dashboard', '1 knowledge file'], popular: false },
-            { name: 'Basic', price: '$29', period: '/ month', features: ['500 emails / month', 'AI auto-replies', 'Priority support', '10 knowledge files', 'Analytics'], popular: false },
-            { name: 'Pro', price: '$79', period: '/ month', features: ['Unlimited emails', 'Unlimited files', '24/7 priority support', 'Advanced analytics', 'Multiple inboxes'], popular: true },
+            { name: 'Free', price: '$0', period: 'forever', tag: null, highlight: false, features: ['50 emails / month', 'AI auto-replies', 'Live inbox dashboard', '1 knowledge file', 'Email support'], cta: 'Start Free — No Card', desc: 'Perfect to try Royaa risk-free' },
+            { name: 'Starter', price: '$19', period: '/ month', tag: null, highlight: false, features: ['300 emails / month', 'AI auto-replies', 'Full inbox dashboard', '5 knowledge files', 'Priority support', 'Analytics'], cta: 'Get Started', desc: 'For small teams handling daily support' },
+            { name: 'Growth', price: '$49', period: '/ month', tag: '🌟 Most Popular', highlight: true, features: ['2,000 emails / month', 'AI auto-replies', 'Full inbox + analytics', 'Unlimited knowledge files', '24/7 priority support', 'Custom AI instructions', 'Reply language control'], cta: 'Start Growth Plan', desc: 'The smart choice for growing businesses' },
+            { name: 'Business', price: '$99', period: '/ month', tag: '🏢 Teams', highlight: false, features: ['Unlimited emails', 'Everything in Growth', 'Multi-user access', 'API access', 'Dedicated support', 'Custom onboarding', 'SLA guarantee'], cta: 'Contact Sales', desc: 'For teams that need full control' },
           ].map(p => (
-            <div key={p.name} style={{ background: p.popular ? 'linear-gradient(135deg,rgba(124,58,237,.15),rgba(79,70,229,.1))' : 'rgba(255,255,255,.04)', border: `2px solid ${p.popular ? '#7C3AED' : 'rgba(255,255,255,.08)'}`, borderRadius: 20, padding: '2rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '.8rem', position: 'relative' }}>
-              {p.popular && <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: 'linear-gradient(135deg,#7C3AED,#4F46E5)', color: '#fff', fontSize: '.72rem', fontWeight: 700, padding: '.3rem 1rem', borderRadius: 20, whiteSpace: 'nowrap' }}>🌟 Most Popular</div>}
-              <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#F1F5F9' }}>{p.name}</div>
-              <div style={{ fontSize: '2.5rem', fontWeight: 900, color: p.popular ? '#A78BFA' : '#F1F5F9', lineHeight: 1 }}>{p.price}<span style={{ fontSize: '.88rem', fontWeight: 500, color: '#64748B' }}> {p.period}</span></div>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem', flex: 1 }}>
-                {p.features.map(f => <li key={f} style={{ fontSize: '.87rem', color: '#94A3B8' }}>✅ {f}</li>)}
+            <div key={p.name} style={{ background: p.highlight ? 'linear-gradient(135deg,rgba(124,58,237,.18),rgba(79,70,229,.12))' : 'rgba(255,255,255,.04)', border: `2px solid ${p.highlight ? '#7C3AED' : 'rgba(255,255,255,.08)'}`, borderRadius: 20, padding: '1.8rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '.75rem', position: 'relative', transform: p.highlight ? 'scale(1.03)' : 'none', boxShadow: p.highlight ? '0 16px 48px rgba(124,58,237,.25)' : 'none' }}>
+              {p.tag && <div style={{ position: 'absolute', top: -13, left: '50%', transform: 'translateX(-50%)', background: p.highlight ? 'linear-gradient(135deg,#7C3AED,#4F46E5)' : 'rgba(255,255,255,.1)', color: '#fff', fontSize: '.7rem', fontWeight: 700, padding: '.3rem 1rem', borderRadius: 20, whiteSpace: 'nowrap' }}>{p.tag}</div>}
+              <div style={{ fontSize: '1rem', fontWeight: 800, color: p.highlight ? '#C4B5FD' : '#F1F5F9' }}>{p.name}</div>
+              <div style={{ fontSize: '.75rem', color: '#64748B', marginTop: '-.4rem' }}>{p.desc}</div>
+              <div style={{ fontSize: '2.4rem', fontWeight: 900, color: p.highlight ? '#A78BFA' : '#F1F5F9', lineHeight: 1 }}>{p.price}<span style={{ fontSize: '.82rem', fontWeight: 500, color: '#64748B' }}> {p.period}</span></div>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '.35rem', flex: 1 }}>
+                {p.features.map(f => <li key={f} style={{ fontSize: '.83rem', color: '#94A3B8', display: 'flex', alignItems: 'flex-start', gap: '.4rem' }}><span style={{ color: '#10B981', flexShrink: 0, marginTop: '.05em' }}>✓</span>{f}</li>)}
               </ul>
-              <button onClick={() => openAuth('register')} style={{ background: p.popular ? 'linear-gradient(135deg,#7C3AED,#4F46E5)' : 'none', border: p.popular ? 'none' : '1.5px solid rgba(255,255,255,.2)', color: '#fff', borderRadius: 10, padding: '.75rem 1rem', cursor: 'pointer', fontWeight: 700, fontSize: '.9rem', boxShadow: p.popular ? '0 4px 16px rgba(124,58,237,.4)' : 'none', fontFamily: 'inherit' }}>Get Started</button>
+              <button onClick={() => openAuth('register')} style={{ background: p.highlight ? 'linear-gradient(135deg,#7C3AED,#4F46E5)' : 'none', border: p.highlight ? 'none' : '1.5px solid rgba(255,255,255,.18)', color: p.highlight ? '#fff' : '#94A3B8', borderRadius: 10, padding: '.75rem 1rem', cursor: 'pointer', fontWeight: 700, fontSize: '.88rem', boxShadow: p.highlight ? '0 4px 16px rgba(124,58,237,.4)' : 'none', fontFamily: 'inherit', transition: 'all .2s' }}>{p.cta}</button>
             </div>
           ))}
         </div>
+        <p style={{ textAlign: 'center', marginTop: '2rem', fontSize: '.82rem', color: '#475569' }}>🔒 Secured payments via Stripe &amp; PayPal &nbsp;·&nbsp; ✅ Cancel anytime &nbsp;·&nbsp; No hidden fees</p>
       </section>
 
       {/* ── FAQ ── */}
