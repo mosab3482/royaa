@@ -15,6 +15,15 @@ const Onboarding    = lazy(() => import('./pages/Onboarding'));
 const Admin         = lazy(() => import('./pages/Admin'));
 import { getToken, getCompany, api } from './api';
 
+const PAGE_NAMES = {
+  dashboard:     '📊 Dashboard',
+  inbox:         '📥 Inbox',
+  knowledge:     '📚 Knowledge Base',
+  settings:      '⚙️ Settings',
+  billing:       '💳 Billing',
+  notifications: '🔔 Notifications',
+};
+
 // ── Minimal full-screen loader shown while a lazy chunk loads ─────────────────
 function PageLoader() {
   return (
@@ -183,7 +192,10 @@ export default function App() {
       <div className="main">
         {/* Topbar */}
         <div className="topbar">
-          <div style={{ fontWeight:800, fontSize:'1rem', color:'#7C3AED', letterSpacing:'-.01em' }}>✦ Royaa</div>
+          <div className="topbar-left">
+            <div className="topbar-logo">✦ Royaa</div>
+            <span className="mobile-page-name">{PAGE_NAMES[page] || 'Royaa'}</span>
+          </div>
           <div style={{ display:'flex', alignItems:'center', gap:'1rem' }}>
             {company?.name && (
               <span className="topbar-company">{company.name}</span>

@@ -551,3 +551,99 @@ select option {
     }
   }
 }
+
+/* ── Topbar left side (logo + mobile page name) ── */
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.topbar-logo {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #7C3AED;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.mobile-page-name {
+  display: none; /* hidden on desktop */
+}
+
+@media (max-width: 768px) {
+  /* Show page name, hide logo on mobile */
+  .topbar-logo    { display: none; }
+  .mobile-page-name {
+    display: block;
+    font-weight: 700;
+    font-size: .97rem;
+    color: var(--text);
+    letter-spacing: -.01em;
+  }
+
+  /* Bigger tap targets for mobile nav */
+  .mobile-nav-item {
+    min-height: 44px;
+  }
+
+  /* Active mobile nav item indicator dot */
+  .mobile-nav-item.active .mobile-nav-icon {
+    position: relative;
+  }
+
+  /* Settings: collapse advanced grid fields gracefully */
+  .settings-host-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .settings-port-field {
+    max-width: 120px;
+  }
+
+  /* Charts: ensure they don't overflow */
+  canvas {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  /* Inbox tab bar wrap */
+  .inbox-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .inbox-tabs::-webkit-scrollbar { display: none; }
+
+  /* Better focus rings on mobile */
+  .form-control:focus {
+    box-shadow: 0 0 0 2px rgba(124,58,237,.2);
+  }
+
+  /* Plan cards in billing page */
+  .plans-grid { grid-template-columns: 1fr !important; }
+
+  /* Stat values auto-size on very small screens */
+  .stat-val {
+    font-size: clamp(1.2rem, 5vw, 1.9rem);
+  }
+
+  /* Buttons in drawer footer stack nicely */
+  .drawer-footer {
+    flex-wrap: wrap;
+  }
+  .drawer-footer .btn {
+    flex: 1 1 auto;
+    min-width: 100px;
+    justify-content: center;
+  }
+}
+
+/* ── Small phone (≤ 400px) ── */
+@media (max-width: 400px) {
+  .grid-4 { grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .page-content { padding: .75rem; padding-bottom: calc(var(--mobile-nav-h) + .75rem); }
+  .stat-val { font-size: 1.3rem; }
+  .mobile-nav-label { font-size: .58rem; }
+  .mobile-nav-icon { font-size: 1.1rem; }
+  .drawer { max-height: 100vh; border-radius: 0; }
+  .mobile-page-name { font-size: .88rem; }
+}
+
