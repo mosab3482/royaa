@@ -3,11 +3,19 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 
 /* ─── Provider presets ─────────────────────────────────────────── */
+// Inline SVG logos — no external dependency
+const LOGOS = {
+  gmail: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path fill='%23EA4335' d='M6 40V14l18 13L42 14v26z'/><path fill='%23FBBC05' d='M6 14l18 13L42 14H6z'/><path fill='%23EA4335' d='M6 14h3v26H6z'/><path fill='%23C5221F' d='M39 14h3v26h-3z'/><path fill='%23fff' d='M6 14l18 13L42 14 24 27z'/></svg>`,
+  outlook: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%230078D4'/><path fill='%23fff' d='M28 12h10v24H28z'/><path fill='%2350D9FF' d='M28 12h10v12H28z'/><rect x='30' y='26' width='6' height='2' fill='%23fff'/><rect x='30' y='30' width='6' height='2' fill='%23fff'/><ellipse cx='17' cy='24' rx='9' ry='11' fill='%23fff'/><ellipse cx='17' cy='24' rx='6' ry='8' fill='%230078D4'/></svg>`,
+  yahoo: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%236001D2'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='22' font-weight='bold' font-family='Arial'>Y!</text></svg>`,
+  zoho: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%23E42527'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='14' font-weight='bold' font-family='Arial'>ZOHO</text></svg>`,
+};
+
 const EMAIL_PRESETS = [
   {
     key: 'gmail',
     label: 'Gmail',
-    logo: 'https://logo.clearbit.com/gmail.com',
+    logo: LOGOS.gmail,
     imap: 'imap.gmail.com',   smtp: 'smtp.gmail.com',
     iport: '993',             sport: '587',
     appPasswordUrl: 'https://myaccount.google.com/apppasswords',
@@ -22,7 +30,7 @@ const EMAIL_PRESETS = [
   {
     key: 'outlook',
     label: 'Outlook',
-    logo: 'https://logo.clearbit.com/outlook.com',
+    logo: LOGOS.outlook,
     imap: 'outlook.office365.com', smtp: 'smtp.office365.com',
     iport: '993',                  sport: '587',
     appPasswordUrl: 'https://account.live.com/proofs/AppPassword',
@@ -37,7 +45,7 @@ const EMAIL_PRESETS = [
   {
     key: 'yahoo',
     label: 'Yahoo Mail',
-    logo: 'https://logo.clearbit.com/yahoo.com',
+    logo: LOGOS.yahoo,
     imap: 'imap.mail.yahoo.com', smtp: 'smtp.mail.yahoo.com',
     iport: '993',               sport: '587',
     appPasswordUrl: 'https://login.yahoo.com/account/security',
@@ -52,7 +60,7 @@ const EMAIL_PRESETS = [
   {
     key: 'zoho',
     label: 'Zoho Mail',
-    logo: 'https://logo.clearbit.com/zoho.com',
+    logo: LOGOS.zoho,
     imap: 'imap.zoho.com', smtp: 'smtp.zoho.com',
     iport: '993',          sport: '587',
     appPasswordUrl: 'https://accounts.zoho.com/home#security/app-specific-password',
