@@ -11,10 +11,10 @@ const STATS = [
 
 const FEATURES = [
   { icon: '🤖', title: 'AI Auto-Reply', desc: 'Powered by LLaMA 3.3 — generates professional, context-aware replies automatically on your behalf.' },
+  { icon: '💬', title: 'WhatsApp AI Auto-Reply', desc: 'Receive WhatsApp messages and let AI reply instantly via the Meta Cloud API — available on Starter, Growth & Business plans.' },
   { icon: '🌐', title: 'Trilingual Support', desc: 'Auto-detects Arabic, English, or French and replies in the same language with proper formatting.' },
   { icon: '📊', title: 'Smart Classification', desc: 'Categorizes every email instantly: Support, Complaint, Inquiry, Sales, or Spam.' },
   { icon: '📚', title: 'Knowledge Base', desc: 'Upload your company docs so the AI answers product-specific questions with pinpoint accuracy.' },
-  { icon: '🔔', title: 'Real-time Dashboard', desc: 'Charts, stats, and a live inbox — monitor everything from one elegant interface.' },
   { icon: '🔒', title: 'Enterprise Security', desc: 'OAuth 2.0 email connections, AES-256 encryption at rest, TLS 1.3 in transit. Your data stays yours.' },
 ];
 
@@ -28,8 +28,9 @@ const COMPARE = [
   { feature: 'Auto-reply in < 30 seconds', royaa: true,  fresh: false, zen: false, human: false },
   { feature: 'Arabic / RTL support',        royaa: true,  fresh: '⚠️', zen: '⚠️', human: true  },
   { feature: 'Works 24/7 without breaks',   royaa: true,  fresh: false, zen: false, human: false },
+  { feature: 'WhatsApp AI Auto-Reply',      royaa: true,  fresh: false, zen: false, human: false },
   { feature: 'Knowledge Base training',     royaa: true,  fresh: true,  zen: true,  human: false },
-  { feature: 'Monthly cost (starter)',      royaa: '$29', fresh: '$19/agent', zen: '$55/agent', human: '$800+' },
+  { feature: 'Monthly cost (starter)',      royaa: '$19', fresh: '$19/agent', zen: '$55/agent', human: '$800+' },
   { feature: 'Setup time',                  royaa: '2 min', fresh: 'Days', zen: 'Days', human: 'Weeks' },
 ];
 
@@ -39,7 +40,9 @@ const FAQS = [
   { q: 'What if the AI is unsure?', a: 'You set a Confidence Threshold (default 80%). Below that, the email lands in your inbox for manual review — you always stay in control.' },
   { q: 'Can I edit replies before sending?', a: 'Absolutely. Every AI draft appears in your inbox. You can edit, regenerate in a different language, escalate, or delete before sending.' },
   { q: 'What email providers are supported?', a: 'Gmail, Outlook, Yahoo, Zoho, and any custom IMAP/SMTP server — including corporate hosting like cPanel and DirectAdmin.' },
-  { q: 'Is there a free trial?', a: 'Yes — 14 days free, no credit card required. You get full access to test everything before committing.' },
+  { q: 'Is the Free plan really free forever?', a: 'Yes — the Free plan is $0 forever with no credit card required. You get 50 emails/month to try Royaa risk-free with no time limit.' },
+  { q: 'Which plans include WhatsApp AI Auto-Reply?', a: 'WhatsApp AI Auto-Reply is available on Starter ($19/mo), Growth ($49/mo), and Business ($99/mo) plans. The Free plan covers email only.' },
+  { q: 'How does WhatsApp AI Auto-Reply work?', a: 'Connect your WhatsApp Business number via the Meta Cloud API. Royaa receives incoming messages, classifies them, generates an AI reply, and sends it back — all in under 30 seconds, 24/7.' },
 ];
 
 export default function Landing({ onLogin }) {
@@ -266,10 +269,10 @@ export default function Landing({ onLogin }) {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.2rem', maxWidth: 1000, margin: '0 auto' }}>
           {[
-            { name: 'Free', price: '$0', period: 'forever', tag: null, highlight: false, features: ['50 emails / month', 'AI auto-replies', 'Live inbox dashboard', '1 knowledge file', 'Email support'], cta: 'Start Free — No Card', desc: 'Perfect to try Royaa risk-free' },
-            { name: 'Starter', price: '$19', period: '/ month', tag: null, highlight: false, features: ['300 emails / month', 'AI auto-replies', 'Full inbox dashboard', '5 knowledge files', 'Priority support', 'Analytics'], cta: 'Get Started', desc: 'For small teams handling daily support' },
-            { name: 'Growth', price: '$49', period: '/ month', tag: '🌟 Most Popular', highlight: true, features: ['2,000 emails / month', 'AI auto-replies', 'Full inbox + analytics', 'Unlimited knowledge files', '24/7 priority support', 'Custom AI instructions', 'Reply language control'], cta: 'Start Growth Plan', desc: 'The smart choice for growing businesses' },
-            { name: 'Business', price: '$99', period: '/ month', tag: '🏢 Teams', highlight: false, features: ['Unlimited emails', 'Everything in Growth', 'Multi-user access', 'API access', 'Dedicated support', 'Custom onboarding', 'SLA guarantee'], cta: 'Contact Sales', desc: 'For teams that need full control' },
+            { name: 'Free', price: '$0', period: 'forever', tag: null, highlight: false, features: ['50 emails / month', 'AI auto-replies', 'Live inbox dashboard', '1 knowledge file', 'Email support'], cta: 'Start Free — No Card', desc: 'Perfect to try Royaa risk-free · $0 forever' },
+            { name: 'Starter', price: '$19', period: '/ month', tag: null, highlight: false, features: ['300 emails / month', 'AI auto-replies', 'Full inbox dashboard', '5 knowledge files', 'Priority support', 'Analytics', '💬 WhatsApp AI Auto-Reply'], cta: 'Get Started', desc: 'For small teams handling daily support' },
+            { name: 'Growth', price: '$49', period: '/ month', tag: '🌟 Most Popular', highlight: true, features: ['2,000 emails / month', 'AI auto-replies', 'Full inbox + analytics', 'Unlimited knowledge files', '24/7 priority support', 'Custom AI instructions', 'Reply language control', '💬 WhatsApp AI Auto-Reply'], cta: 'Start Growth Plan', desc: 'The smart choice for growing businesses' },
+            { name: 'Business', price: '$99', period: '/ month', tag: '🏢 Teams', highlight: false, features: ['Unlimited emails', 'Everything in Growth', 'Multi-user access', 'API access', 'Dedicated support', 'Custom onboarding', 'SLA guarantee', '💬 WhatsApp AI Auto-Reply'], cta: 'Contact Sales', desc: 'For teams that need full control' },
           ].map(p => (
             <div key={p.name} style={{ background: p.highlight ? 'linear-gradient(135deg,rgba(124,58,237,.18),rgba(79,70,229,.12))' : 'rgba(255,255,255,.04)', border: `2px solid ${p.highlight ? '#7C3AED' : 'rgba(255,255,255,.08)'}`, borderRadius: 20, padding: '1.8rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '.75rem', position: 'relative', transform: p.highlight ? 'scale(1.03)' : 'none', boxShadow: p.highlight ? '0 16px 48px rgba(124,58,237,.25)' : 'none' }}>
               {p.tag && <div style={{ position: 'absolute', top: -13, left: '50%', transform: 'translateX(-50%)', background: p.highlight ? 'linear-gradient(135deg,#7C3AED,#4F46E5)' : 'rgba(255,255,255,.1)', color: '#fff', fontSize: '.7rem', fontWeight: 700, padding: '.3rem 1rem', borderRadius: 20, whiteSpace: 'nowrap' }}>{p.tag}</div>}
@@ -318,7 +321,7 @@ export default function Landing({ onLogin }) {
             Join hundreds of businesses using Royaa to respond faster, smarter, and around the clock.
           </p>
           <p style={{ color: '#64748B', marginBottom: '2.2rem', fontSize: '.9rem' }}>
-            🔒 No credit card required &nbsp;·&nbsp; ✅ 14-day free trial &nbsp;·&nbsp; ❌ No contracts
+            🔒 No credit card required &nbsp;·&nbsp; ❌ No contracts &nbsp;·&nbsp; 🆓 Free plan forever
           </p>
           <button onClick={() => openAuth('register')}
             style={{ background: 'linear-gradient(135deg,#7C3AED,#4F46E5)', border: 'none', color: '#fff', borderRadius: 12, padding: '1.1rem 3rem', cursor: 'pointer', fontWeight: 800, fontSize: '1.05rem', boxShadow: '0 6px 24px rgba(124,58,237,.45)', fontFamily: 'inherit' }}
