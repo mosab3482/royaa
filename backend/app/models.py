@@ -64,12 +64,20 @@ class Company(Base):
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # WhatsApp Business API
+    whatsapp_phone_number_id  = Column(String(100), nullable=True)
+    whatsapp_token_encrypted  = Column(Text, nullable=True)
+    whatsapp_display_number   = Column(String(30), nullable=True)
+    whatsapp_connected        = Column(Boolean, default=False)
+
     # Relationships
     emails = relationship("Email", back_populates="company", cascade="all, delete")
     replies = relationship("Reply", back_populates="company", cascade="all, delete")
     knowledge_base = relationship("KnowledgeBase", back_populates="company", cascade="all, delete")
     payments = relationship("Payment", back_populates="company", cascade="all, delete")
     notifications = relationship("Notification", back_populates="company", cascade="all, delete")
+    whatsapp_messages = relationship("WhatsAppMessage", back_populates="company", cascade="all, delete")
+    whatsapp_replies = relationship("WhatsAppReply", back_populates="company", cascade="all, delete")
 
     @property
     def trial_expired(self):
@@ -203,3 +211,38 @@ class Notification(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     company = relationship("Company", back_populates="notifications")
+
+
+# ─────────────────────────────────────────────
+# WHATSAPP MESSAGES
+# ─────────────────────────────────────────────
+class WhatsAppMessage(Base):
+    __tablename__ = "whatsapp_messages"
+
+    id            = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    company_id    = Column(UUID(as_uuid=False), ForeignKey("companies.id"), nullable=False, index=True)
+    wa_message_id = Column(String, index=True)          # Meta message ID (for dedup)
+    from_number   = Column(String(30), nullable=False)  # Customer phone e.g. 966501234567
+    body          = Column(Text, nullable=False)
+    language      = Column(String(10), default="en")
+    category      = Column(String(50), default="General Inquiry")
+    confidence    = Column(Integer, default=0)
+    status        = Column(String(20), default="pending")  # same states as Email
+    received_at   = Column(DateTime, default=datetime.utcnow)
+
+    company = relationship("Company", back_populates="whatsapp_messages")
+    replies = relationship("WhatsAppReply", back_populates="message", cascade="all, delete")
+
+
+class WhatsAppReply(Base):
+    __tablename__ = "whatsapp_replies"
+
+    id         = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    message_id = Column(UUID(as_uuid=False), ForeignKey("whatsapp_messages.id"), nullable=False)
+    company_id = Column(UUID(as_uuid=False), ForeignKey("companies.id"), nullable=False, index=True)
+    reply_body = Column(Text, nullable=False)
+    sent_at    = Column(DateTime, nullable=True)
+    status     = Column(String(20), default="draft")  # draft / sent / failed
+
+    message = relationship("WhatsAppMessage", back_populates="replies")
+    company = relationship("Company", back_populates="whatsapp_replies")

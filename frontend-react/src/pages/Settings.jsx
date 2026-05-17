@@ -110,6 +110,13 @@ export default function Settings({ showToast }) {
   const [testRes,   setTestRes]  = useState(null);
   const [showGuide, setShowGuide]= useState(false);
 
+  // WhatsApp state
+  const [waConnected,  setWaConnected]  = useState(false);
+  const [waDisplay,    setWaDisplay]    = useState('');
+  const [waCreds,      setWaCreds]      = useState({ phone_number_id: '', access_token: '', display_number: '' });
+  const [showWaGuide,  setShowWaGuide]  = useState(false);
+  const [waSaving,     setWaSaving]     = useState(false);
+
   useEffect(() => {
     api('/settings').then(d => {
       setProfile(d.profile || {});
@@ -124,6 +131,10 @@ export default function Settings({ showToast }) {
       if (ec.imap_host && ec.imap_user) {
         setConnected({ email: ec.imap_user, host: ec.imap_host });
       }
+      // Load WhatsApp status
+      const wa = d.whatsapp || {};
+      setWaConnected(wa.connected || false);
+      setWaDisplay(wa.display_number || '');
     }).catch(() => {});
   }, []);
 
@@ -194,6 +205,30 @@ export default function Settings({ showToast }) {
     setSaving('');
   }
 
+  async function connectWhatsApp() {
+    if (!waCreds.phone_number_id.trim() || !waCreds.access_token.trim()) {
+      showToast('Please enter both Phone Number ID and Access Token.', 'error'); return;
+    }
+    setWaSaving(true);
+    try {
+      await api('/whatsapp/connect', { method: 'POST', body: JSON.stringify(waCreds) });
+      setWaConnected(true);
+      setWaDisplay(waCreds.display_number || waCreds.phone_number_id);
+      setWaCreds({ phone_number_id: '', access_token: '', display_number: '' });
+      showToast('WhatsApp connected! ✅', 'success');
+    } catch (e) { showToast('Connection failed: ' + e.message, 'error'); }
+    setWaSaving(false);
+  }
+
+  async function disconnectWhatsApp() {
+    if (!confirm('Disconnect WhatsApp? The AI will stop receiving WhatsApp messages.')) return;
+    try {
+      await api('/whatsapp/disconnect', { method: 'DELETE' });
+      setWaConnected(false); setWaDisplay('');
+      showToast('WhatsApp disconnected.', 'success');
+    } catch (e) { showToast('Disconnect failed: ' + e.message, 'error'); }
+  }
+
   const activePreset = EMAIL_PRESETS.find(p => p.key === preset);
 
   return (
@@ -223,6 +258,9 @@ export default function Settings({ showToast }) {
           </F>
           <F label="Email Signature" hint="Appended at the end of every AI reply.">
             <textarea className="form-control" rows={3} value={profile.signature || ''} onChange={e => setProfile({ ...profile, signature: e.target.value })} placeholder={'Best regards,\nYour Name — Acme Solutions\nsupport@acme.com'} />
+          </F>
+          <F label="💬 WhatsApp Number" hint="Include country code, e.g. +966501234567. Enables a WhatsApp reply button in your inbox.">
+            <input className="form-control" type="tel" value={profile.whatsapp_number || ''} onChange={e => setProfile({ ...profile, whatsapp_number: e.target.value })} placeholder="+966501234567" />
           </F>
           <button className="btn btn-primary" onClick={saveProfile} disabled={saving === 'profile'}>
             {saving === 'profile' ? '⏳ Saving…' : 'Save Profile'}
@@ -422,6 +460,88 @@ export default function Settings({ showToast }) {
             <button className="btn btn-primary" onClick={saveAI} disabled={saving === 'ai'}>
               {saving === 'ai' ? '⏳ Saving…' : 'Save AI Config'}
             </button>
+          </div>
+          {/* ── WhatsApp Connection ── */}
+          <div className="card" style={{ marginTop: '1.5rem', padding: 0, overflow: 'hidden' }}>
+            {/* Header */}
+            <div style={{ background: 'linear-gradient(135deg, rgba(37,211,102,.2) 0%, rgba(18,140,126,.12) 100%)', borderBottom: '1px solid rgba(37,211,102,.25)', padding: '1.2rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem', marginBottom: '.2rem' }}>
+                  <div style={{ width: 32, height: 32, borderRadius: 9, background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>💬</div>
+                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#F1F5F9' }}>WhatsApp AI Auto-Reply</h3>
+                </div>
+                <p style={{ fontSize: '.76rem', color: '#64748B', margin: 0, paddingLeft: '2.4rem' }}>Connect via Meta WhatsApp Business API — Starter, Growth &amp; Business plans.</p>
+              </div>
+              {waConnected && (
+                <span style={{ display: 'flex', alignItems: 'center', gap: '.35rem', fontSize: '.73rem', fontWeight: 700, color: '#34D399', background: 'rgba(16,185,129,.12)', padding: '.3rem .85rem', borderRadius: 20, border: '1px solid rgba(16,185,129,.25)', whiteSpace: 'nowrap' }}>
+                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#34D399', boxShadow: '0 0 6px #34D399' }} />
+                  Live
+                </span>
+              )}
+            </div>
+
+            <div style={{ padding: '1.4rem 1.5rem' }}>
+              {waConnected ? (
+                <div>
+                  <div style={{ background: 'rgba(37,211,102,.06)', border: '1px solid rgba(37,211,102,.18)', borderRadius: 14, padding: '1rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <div style={{ width: 44, height: 44, minWidth: 44, borderRadius: 12, background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>💬</div>
+                    <div>
+                      <div style={{ fontWeight: 700, color: '#34D399', fontSize: '.82rem', marginBottom: '.2rem', textTransform: 'uppercase', letterSpacing: '.05em' }}>WhatsApp Connected</div>
+                      <div style={{ fontSize: '.92rem', color: '#E2E8F0', fontWeight: 600 }}>{waDisplay || 'Business Number Active'}</div>
+                      <div style={{ fontSize: '.73rem', color: '#475569', marginTop: '.15rem' }}>Royaa is now receiving and replying to WhatsApp messages</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap' }}>
+                    <button className="btn btn-outline" style={{ fontSize: '.84rem' }} onClick={() => setWaConnected(false)}>✏️ Update Credentials</button>
+                    <button className="btn btn-outline" style={{ color: '#F87171', borderColor: 'rgba(248,113,113,.35)', fontSize: '.84rem' }} onClick={disconnectWhatsApp}>✕ Disconnect</button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  {/* Setup guide toggle */}
+                  <button
+                    onClick={() => setShowWaGuide(v => !v)}
+                    style={{ width: '100%', background: 'rgba(37,211,102,.06)', border: '1px solid rgba(37,211,102,.2)', borderRadius: 10, padding: '.75rem 1rem', marginBottom: '1.2rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#34D399', fontWeight: 700, fontSize: '.82rem' }}
+                  >
+                    <span>📋 How to get credentials from Meta (step-by-step)</span>
+                    <span style={{ transition: 'transform .2s', transform: showWaGuide ? 'rotate(180deg)' : 'none' }}>▼</span>
+                  </button>
+
+                  {showWaGuide && (
+                    <div style={{ background: 'rgba(37,211,102,.04)', border: '1px solid rgba(37,211,102,.15)', borderRadius: 12, padding: '1rem 1.2rem', marginBottom: '1.2rem', fontSize: '.82rem', color: '#94A3B8', lineHeight: 1.75 }}>
+                      {[
+                        ['1', 'Go to developers.facebook.com → Log in → "My Apps" → Create App → Choose Business'],
+                        ['2', 'In your app dashboard → Add Product → WhatsApp → Set up'],
+                        ['3', 'Go to WhatsApp → API Setup — you will see your Phone Number ID and a temporary Token'],
+                        ['4', 'For a permanent token: go to Business Settings → System Users → Add → Generate Token with whatsapp_business_messaging permission'],
+                        ['5', 'Go to WhatsApp → Configuration → Webhook → Edit → set URL to: https://royaa.site/api/whatsapp/webhook and Verify Token to: royaa-webhook-secret-2025'],
+                        ['6', 'Subscribe to the messages field → Save'],
+                        ['7', 'Paste your Phone Number ID and Access Token below and click Connect'],
+                      ].map(([n, t]) => (
+                        <div key={n} style={{ display: 'flex', gap: '.7rem', marginBottom: '.5rem' }}>
+                          <span style={{ minWidth: 22, height: 22, borderRadius: '50%', background: 'rgba(37,211,102,.15)', border: '1px solid rgba(37,211,102,.3)', color: '#34D399', fontSize: '.7rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '.1rem' }}>{n}</span>
+                          <span>{t}</span>
+                        </div>
+                      ))}
+                      <a href="https://developers.facebook.com" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', marginTop: '.5rem', background: 'rgba(37,211,102,.1)', border: '1px solid rgba(37,211,102,.3)', borderRadius: 8, padding: '.4rem .9rem', fontSize: '.78rem', fontWeight: 700, color: '#34D399', textDecoration: 'none' }}>🔗 Open Meta Developer Portal ↗</a>
+                    </div>
+                  )}
+
+                  <F label="Phone Number ID" hint="Found in Meta → WhatsApp → API Setup. Looks like: 123456789012345">
+                    <input className="form-control" value={waCreds.phone_number_id} onChange={e => setWaCreds({ ...waCreds, phone_number_id: e.target.value })} placeholder="123456789012345" />
+                  </F>
+                  <F label="Access Token" hint="Permanent system-user token from Meta Business Settings. Starts with EAAxxxxxxx...">
+                    <input className="form-control" type="password" value={waCreds.access_token} onChange={e => setWaCreds({ ...waCreds, access_token: e.target.value })} placeholder="EAAxxxxxxxxxxxxxxx" autoComplete="new-password" />
+                  </F>
+                  <F label="Display Phone Number (optional)" hint="Your WhatsApp business number for display, e.g. +966501234567">
+                    <input className="form-control" type="tel" value={waCreds.display_number} onChange={e => setWaCreds({ ...waCreds, display_number: e.target.value })} placeholder="+966501234567" />
+                  </F>
+                  <button className="btn btn-primary" onClick={connectWhatsApp} disabled={waSaving || !waCreds.phone_number_id || !waCreds.access_token} style={{ background: 'linear-gradient(135deg, #25D366, #128C7E)', boxShadow: '0 4px 16px rgba(37,211,102,.3)', width: '100%' }}>
+                    {waSaving ? '⏳ Connecting…' : '💬 Connect WhatsApp'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

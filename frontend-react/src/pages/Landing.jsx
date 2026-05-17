@@ -52,7 +52,7 @@ export default function Landing({ onLogin }) {
 
   const hoursMonth = (emails * mins) / 60;
   const costMonth  = ((wage / 160) * hoursMonth).toFixed(0);
-  const saving     = (costMonth - 29).toFixed(0);
+  const saving     = (costMonth - 19).toFixed(0);
 
   function openAuth(tab) { setAuthTab(tab); setModal('auth'); }
 
@@ -210,7 +210,7 @@ export default function Landing({ onLogin }) {
               {[
                 { label: 'Hours spent on email / month', val: hoursMonth.toFixed(1) + ' hrs', color: '#F59E0B' },
                 { label: 'Cost of email replies / month', val: '$' + costMonth, color: '#EF4444' },
-                { label: 'Royaa subscription', val: '$29 / mo', color: '#64748B' },
+                { label: 'Royaa subscription', val: '$19 / mo', color: '#64748B' },
                 { label: '💰 Net saving with Royaa', val: saving > 0 ? '$' + saving + ' / mo' : 'Already saving!', color: '#34D399' },
               ].map(({ label, val, color }) => (
                 <div key={label} style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 14, padding: '1rem 1.3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -1,5 +1,4 @@
 // src/components/Sidebar.jsx — Desktop sidebar + Mobile bottom nav
-import { useState } from 'react';
 import { getCompany, logout } from '../api';
 
 const PAGES = [
@@ -11,19 +10,18 @@ const PAGES = [
   { id: 'notifications', icon: '🔔', label: 'Alerts' },
 ];
 
-// Mobile bottom nav — only show 5 most important pages
+// Mobile bottom nav — 5 nav items + logout
 const MOBILE_PAGES = [
   { id: 'dashboard',     icon: '📊', label: 'Home' },
   { id: 'inbox',         icon: '📥', label: 'Inbox' },
   { id: 'knowledge',     icon: '📚', label: 'KB' },
+  { id: 'billing',       icon: '💳', label: 'Billing' },
   { id: 'settings',      icon: '⚙️',  label: 'Settings' },
-  { id: 'notifications', icon: '🔔', label: 'Alerts' },
 ];
 
 export default function Sidebar({ page, onNav }) {
   const company = getCompany();
   const av = company.name ? company.name[0].toUpperCase() : 'A';
-  const [moreOpen, setMoreOpen] = useState(false);
 
   return (
     <>
@@ -68,13 +66,14 @@ export default function Sidebar({ page, onNav }) {
             <span className="mobile-nav-label">{p.label}</span>
           </button>
         ))}
-        {/* More button for billing */}
+        {/* Logout button */}
         <button
-          className={`mobile-nav-item ${page === 'billing' ? 'active' : ''}`}
-          onClick={() => onNav('billing')}
+          className="mobile-nav-item mobile-nav-logout"
+          onClick={logout}
+          title="Logout"
         >
-          <span className="mobile-nav-icon">💳</span>
-          <span className="mobile-nav-label">Billing</span>
+          <span className="mobile-nav-icon">🚪</span>
+          <span className="mobile-nav-label">Logout</span>
         </button>
       </nav>
     </>

@@ -14,6 +14,7 @@ from app.routers.emails import router as emails_router
 from app.routers.stats import router as dashboard_router
 from app.routers.ai_test import router as ai_router
 from app.oauth.router import router as oauth_router
+from app.whatsapp.router import router as whatsapp_router
 from app.config import settings
 import logging
 
@@ -73,6 +74,7 @@ app.include_router(emails_router)
 app.include_router(dashboard_router)
 app.include_router(ai_router)
 app.include_router(oauth_router)
+app.include_router(whatsapp_router)
 
 
 @app.get("/api/health")

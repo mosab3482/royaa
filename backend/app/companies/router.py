@@ -21,6 +21,7 @@ class ProfileUpdate(BaseModel):
     tone: Optional[str] = None
     signature: Optional[str] = None
     default_language: Optional[str] = None
+    whatsapp_number: Optional[str] = None   # display number e.g. +966501234567
 
 
 class EmailConnectionUpdate(BaseModel):
@@ -47,25 +48,31 @@ class AIConfigUpdate(BaseModel):
 def get_settings(company: Company = Depends(get_current_company)):
     return {
         "profile": {
-            "name": company.name,
-            "industry": company.industry,
-            "tone": company.tone,
-            "signature": company.signature,
+            "name":             company.name,
+            "industry":         company.industry,
+            "tone":             company.tone,
+            "signature":        company.signature,
             "default_language": company.default_language,
-            "logo_url": company.logo_url,
+            "logo_url":         company.logo_url,
+            "whatsapp_number":  company.whatsapp_display_number,
         },
         "email_connection": {
-            "imap_host": company.imap_host,
-            "imap_user": company.imap_user,
-            "smtp_host": company.smtp_host,
-            "smtp_user": company.smtp_user,
-            "email_connected": company.email_connected,
-            "oauth_provider": company.oauth_provider,
+            "imap_host":        company.imap_host,
+            "imap_user":        company.imap_user,
+            "smtp_host":        company.smtp_host,
+            "smtp_user":        company.smtp_user,
+            "email_connected":  company.email_connected,
+            "oauth_provider":   company.oauth_provider,
         },
         "ai_config": {
-            "ai_instructions": company.ai_instructions,
-            "auto_send_threshold": company.auto_send_threshold,
-        }
+            "ai_instructions":      company.ai_instructions,
+            "auto_send_threshold":  company.auto_send_threshold,
+        },
+        "whatsapp": {
+            "connected":       company.whatsapp_connected or False,
+            "display_number":  company.whatsapp_display_number or "",
+            "phone_number_id": company.whatsapp_phone_number_id or "",
+        },
     }
 
 

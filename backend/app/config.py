@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     MAX_FILE_SIZE_MB: int = 5
     MAX_FILES_PER_COMPANY: int = 10
 
+    # WhatsApp Business API (Meta Cloud API)
+    # Set WHATSAPP_VERIFY_TOKEN to any secret string — enter the SAME string
+    # in the Meta Developer Portal → WhatsApp → Configuration → Webhook → Verify Token
+    WHATSAPP_VERIFY_TOKEN: str = "royaa-webhook-secret-2025"
+
     class Config:
         env_file = ".env"
 
