@@ -462,13 +462,98 @@ export default function Settings({ showToast }) {
             <F label="Custom Instructions" hint="Tell the AI what to say — or avoid. E.g. 'Always mention our 30-day return policy.'">
               <textarea className="form-control" rows={4} value={ai.ai_instructions} onChange={e => setAi({ ...ai, ai_instructions: e.target.value })} placeholder="e.g. Always greet customers by name. Never promise refunds without manager approval. Mention free shipping on orders over $50." />
             </F>
-            <F label={`Auto-Send Threshold: ${ai.auto_send_threshold}%`} hint={`AI sends replies automatically when confidence is above ${ai.auto_send_threshold}%. Below this, replies go to the inbox for your review.`}>
-              <input type="range" min={40} max={100} style={{ width: '100%', accentColor: '#7C3AED' }} value={ai.auto_send_threshold} onChange={e => setAi({ ...ai, auto_send_threshold: parseInt(e.target.value) })} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.72rem', color: 'var(--sub)', marginTop: '.2rem' }}>
-                <span>40% — More auto-sends</span><span>100% — Always review first</span>
+
+            {/* ── Auto-Reply Mode selector ── */}
+            <div className="form-group">
+              <label>Auto-Reply Mode</label>
+              <p style={{ fontSize: '.78rem', color: 'var(--sub)', marginBottom: '.85rem', marginTop: '.15rem' }}>
+                Control when the AI sends replies automatically vs. waiting for your approval.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>
+                {[
+                  {
+                    threshold: 0,
+                    icon: '🤖',
+                    title: 'Full Auto',
+                    badge: null,
+                    desc: 'AI sends all replies automatically without your review. Best when you fully trust the AI.',
+                    color: '#10B981',
+                    bg: 'rgba(16,185,129,.08)',
+                    border: 'rgba(16,185,129,.25)',
+                  },
+                  {
+                    threshold: 75,
+                    icon: '⚡',
+                    title: 'Smart Auto',
+                    badge: 'Recommended',
+                    desc: 'AI sends confident replies automatically and flags uncertain ones for your review.',
+                    color: '#6366F1',
+                    bg: 'rgba(99,102,241,.08)',
+                    border: 'rgba(99,102,241,.25)',
+                  },
+                  {
+                    threshold: 100,
+                    icon: '👁️',
+                    title: 'Review All',
+                    badge: null,
+                    desc: 'Every AI reply goes to your Inbox first. You approve before anything is sent.',
+                    color: '#F59E0B',
+                    bg: 'rgba(245,158,11,.08)',
+                    border: 'rgba(245,158,11,.25)',
+                  },
+                ].map(mode => {
+                  const isActive = ai.auto_send_threshold === mode.threshold;
+                  return (
+                    <button
+                      key={mode.threshold}
+                      onClick={() => setAi({ ...ai, auto_send_threshold: mode.threshold })}
+                      style={{
+                        display: 'flex', alignItems: 'flex-start', gap: '1rem',
+                        padding: '1rem 1.1rem',
+                        borderRadius: 12,
+                        border: `2px solid ${isActive ? mode.color : 'var(--border)'}`,
+                        background: isActive ? mode.bg : 'transparent',
+                        cursor: 'pointer', textAlign: 'left',
+                        transition: 'all .18s',
+                        width: '100%',
+                      }}
+                    >
+                      <div style={{
+                        width: 40, height: 40, minWidth: 40, borderRadius: 10,
+                        background: isActive ? mode.bg : 'rgba(255,255,255,.04)',
+                        border: `1.5px solid ${isActive ? mode.border : 'var(--border)'}`,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '1.2rem', transition: 'all .18s',
+                      }}>
+                        {mode.icon}
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '.25rem' }}>
+                          <span style={{ fontWeight: 700, fontSize: '.9rem', color: isActive ? mode.color : 'var(--text)' }}>
+                            {mode.title}
+                          </span>
+                          {mode.badge && (
+                            <span style={{ fontSize: '.65rem', fontWeight: 700, background: 'rgba(99,102,241,.18)', color: '#818CF8', padding: '2px 7px', borderRadius: 20, letterSpacing: '.03em' }}>
+                              {mode.badge}
+                            </span>
+                          )}
+                          {isActive && (
+                            <span style={{ marginLeft: 'auto', fontSize: '.72rem', fontWeight: 700, color: mode.color }}>
+                              ✓ Active
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: '.8rem', color: 'var(--sub)', lineHeight: 1.55 }}>
+                          {mode.desc}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            </F>
-            <button className="btn btn-primary" onClick={saveAI} disabled={saving === 'ai'}>
+            </div>
+
+            <button className="btn btn-primary" style={{ marginTop: '.5rem' }} onClick={saveAI} disabled={saving === 'ai'}>
               {saving === 'ai' ? '⏳ Saving…' : 'Save AI Config'}
             </button>
           </div>
