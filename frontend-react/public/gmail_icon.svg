@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- White background -->
+  <rect width="48" height="48" rx="4" fill="white"/>
+  <!-- Red left border -->
+  <path fill="#EA4335" d="M4 40V14.5L24 28.5L44 14.5V40z"/>
+  <!-- Top flap shadows -->
+  <path fill="#C5221F" d="M4 14.5L4 40H9L9 18z"/>
+  <path fill="#C5221F" d="M44 14.5L44 40H39L39 18z"/>
+  <!-- Main envelope fold -->
+  <path fill="#FBBC05" d="M4 14.5L24 28.5L44 14.5H4z"/>
+  <!-- Border lines -->
+  <path fill="none" stroke="#EA4335" stroke-width="0.5" d="M4 14.5h40v25.5H4z"/>
+  <!-- White divider at top for "M" shape -->
+  <path fill="#fff" d="M4 14.5L24 28.5L44 14.5L24 1z" opacity="0.08"/>
+</svg>

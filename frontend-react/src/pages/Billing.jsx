@@ -11,6 +11,7 @@ const PLANS = [
     period: 'forever',
     desc: 'Perfect to try Royaa risk-free',
     features: ['50 emails / month', 'AI auto-replies', 'Live inbox dashboard', '1 knowledge file', 'Email support'],
+    locked: ['WhatsApp AI Auto-Reply', 'Advanced analytics', 'Priority support'],
   },
   {
     id: 'starter',
@@ -19,7 +20,8 @@ const PLANS = [
     price: '$19',
     period: '/month',
     desc: 'For small teams handling daily support',
-    features: ['300 emails / month', 'AI auto-replies', 'Full inbox dashboard', '5 knowledge files', 'Priority support', 'Analytics'],
+    features: ['300 emails / month', 'AI auto-replies', 'Full inbox dashboard', '5 knowledge files', 'Priority support', 'Analytics', 'WhatsApp AI Auto-Reply ✅'],
+    whatsappAI: true,
   },
   {
     id: 'growth',
@@ -29,7 +31,8 @@ const PLANS = [
     period: '/month',
     popular: true,
     desc: 'The smart choice for growing businesses',
-    features: ['2,000 emails / month', 'AI auto-replies', 'Full inbox + analytics', 'Unlimited knowledge files', '24/7 priority support', 'Custom AI instructions', 'Reply language control'],
+    features: ['2,000 emails / month', 'AI auto-replies', 'Full inbox + analytics', 'Unlimited knowledge files', '24/7 priority support', 'Custom AI instructions', 'Reply language control', 'WhatsApp AI Auto-Reply ✅'],
+    whatsappAI: true,
   },
   {
     id: 'business',
@@ -38,7 +41,8 @@ const PLANS = [
     price: '$99',
     period: '/month',
     desc: 'For teams that need full control',
-    features: ['Unlimited emails', 'Everything in Growth', 'Multi-user access', 'API access', 'Dedicated support', 'SLA guarantee'],
+    features: ['Unlimited emails', 'Everything in Growth', 'Multi-user access', 'API access', 'Dedicated support', 'SLA guarantee', 'WhatsApp AI Auto-Reply ✅'],
+    whatsappAI: true,
   },
 ];
 
@@ -164,6 +168,45 @@ export default function Billing({ showToast }) {
         </div>
       </div>
 
+      {/* WhatsApp AI Upsell Banner — shown only to free plan users */}
+      {(data.plan === 'free' || data.plan === 'trial') && (
+        <div style={{
+          background: 'linear-gradient(135deg, rgba(37,211,102,.12) 0%, rgba(18,140,126,.08) 100%)',
+          border: '1px solid rgba(37,211,102,.3)',
+          borderRadius: 16,
+          padding: '1.4rem 1.8rem',
+          marginBottom: '1.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1.5rem',
+          flexWrap: 'wrap',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div style={{ width: 52, height: 52, minWidth: 52, borderRadius: 14, background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.6rem', boxShadow: '0 4px 16px rgba(37,211,102,.35)' }}>💬</div>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)', marginBottom: '.25rem' }}>
+                🚀 WhatsApp AI Auto-Reply — <span style={{ color: '#34D399' }}>Unlock on Starter+</span>
+              </div>
+              <div style={{ fontSize: '.84rem', color: 'var(--sub)', lineHeight: 1.6 }}>
+                Reply to WhatsApp customer messages <strong>automatically</strong>, 24/7 — in Arabic, English, or French.
+                Businesses using WhatsApp AI see <strong style={{ color: '#34D399' }}>3× faster response rates</strong>.
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', flexShrink: 0 }}>
+            <div style={{ fontSize: '.75rem', color: '#34D399', fontWeight: 700, textAlign: 'center' }}>Starting at $19/mo</div>
+            <button
+              className="btn btn-primary"
+              style={{ background: 'linear-gradient(135deg, #25D366, #128C7E)', boxShadow: '0 4px 16px rgba(37,211,102,.35)', whiteSpace: 'nowrap', padding: '.65rem 1.4rem' }}
+              onClick={() => document.getElementById('plan-starter')?.scrollIntoView({ behavior: 'smooth' })}
+            >
+              💬 Get WhatsApp AI
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Plan cards */}
       <div className="plans-grid">
         {PLANS.map(plan => {
@@ -172,7 +215,7 @@ export default function Billing({ showToast }) {
           const isLoadingPaypal = loading === 'paypal-' + plan.id;
           const isFree          = plan.id === 'free';
           return (
-            <div key={plan.id} className={`plan-card ${plan.popular ? 'featured' : ''} ${isCurrent ? 'current' : ''}`}>
+            <div key={plan.id} id={`plan-${plan.id}`} className={`plan-card ${plan.popular ? 'featured' : ''} ${isCurrent ? 'current' : ''}`}>
               {isCurrent && <div className="plan-badge current">✓ Current Plan</div>}
               {plan.popular && !isCurrent && <div className="plan-badge popular">🌟 Most Popular</div>}
               <div style={{ fontSize: '2rem' }}>{plan.icon}</div>
@@ -181,7 +224,14 @@ export default function Billing({ showToast }) {
               <div className="plan-price">{plan.price}<span>{plan.period}</span></div>
               <ul className="plan-features">
                 {plan.features.map(f => <li key={f} style={{ display:'flex', gap:'.4rem', alignItems:'flex-start' }}><span style={{ color:'var(--green)', flexShrink:0 }}>✓</span>{f}</li>)}
+                {plan.locked?.map(f => <li key={f} style={{ display:'flex', gap:'.4rem', alignItems:'flex-start', opacity:.45 }}><span style={{ color:'var(--sub)', flexShrink:0 }}>🔒</span><span style={{ textDecoration:'line-through', color:'var(--sub)' }}>{f}</span></li>)}
               </ul>
+
+              {plan.whatsappAI && !isCurrent && (
+                <div style={{ background: 'rgba(37,211,102,.08)', border: '1px solid rgba(37,211,102,.2)', borderRadius: 8, padding: '.5rem .8rem', marginBottom: '.6rem', fontSize: '.78rem', color: '#34D399', fontWeight: 600 }}>
+                  💬 Includes WhatsApp AI Auto-Reply
+                </div>
+              )}
 
               {!isCurrent && !isFree && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>

@@ -273,6 +273,49 @@ function EmailDrawer({ emailId, onClose, onRefresh, showToast }) {
 }
 
 /* ── Main Inbox page ──────────────────────────────────────────────────────── */
+/* ── Quick Reply Popover ─────────────────────────────────────────────────── */
+function QuickReplyPopover({ emailId, onClose, onRefresh, showToast }) {
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    api('/emails/' + emailId).then(d => {
+      const last = d.replies?.[d.replies.length - 1];
+      setReply(last?.reply_body || '');
+    });
+  }, [emailId]);
+
+  async function send() {
+    if (!reply.trim()) return;
+    setSending(true);
+    try {
+      await api('/emails/' + emailId + '/reply', { method: 'PATCH', body: JSON.stringify({ reply_body: reply }) });
+      await api('/emails/' + emailId + '/send', { method: 'POST' });
+      showToast('Reply sent ✅', 'success');
+      onClose(); onRefresh();
+    } catch (e) { showToast('Send failed: ' + e.message, 'error'); setSending(false); }
+  }
+
+  return (
+    <div style={{ position:'fixed', inset:0, zIndex:200, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,.5)' }} onClick={onClose}>
+      <div style={{ background:'var(--card)', border:'1px solid var(--border)', borderRadius:16, padding:'1.5rem', width:480, maxWidth:'95vw', boxShadow:'0 20px 60px rgba(0,0,0,.4)' }} onClick={e => e.stopPropagation()}>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'1rem' }}>
+          <h3 style={{ margin:0, fontSize:'.95rem', fontWeight:700 }}>⚡ Quick Reply</h3>
+          <button onClick={onClose} style={{ background:'none', border:'none', fontSize:'1.3rem', cursor:'pointer', color:'var(--sub)' }}>×</button>
+        </div>
+        <textarea className="form-control" rows={6} value={reply} onChange={e => setReply(e.target.value)}
+          placeholder="Type your reply…" style={{ marginBottom:'1rem', resize:'vertical' }} autoFocus />
+        <div style={{ display:'flex', gap:'.6rem', justifyContent:'flex-end' }}>
+          <button className="btn btn-outline" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" onClick={send} disabled={sending || !reply.trim()}>
+            {sending ? '⏳ Sending…' : '✉️ Send Reply'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Inbox({ showToast }) {
   const [tab,            setTab]           = useState('email');   // 'email' | 'whatsapp'
   const [emails,         setEmails]        = useState([]);
@@ -285,6 +328,9 @@ export default function Inbox({ showToast }) {
   const [drawerEmailId,  setDrawerEmailId] = useState(null);
   const [drawerWaId,     setDrawerWaId]    = useState(null);
   const [loading,        setLoading]       = useState(false);
+  const [selected,       setSelected]      = useState(new Set());  // bulk select
+  const [quickReplyId,   setQuickReplyId]  = useState(null);
+  const [bulkLoading,    setBulkLoading]   = useState(false);
 
   async function loadEmails(p = page) {
     setLoading(true);
@@ -357,21 +403,75 @@ export default function Inbox({ showToast }) {
       {/* ── Email table ── */}
       {tab === 'email' && (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          {/* Bulk Actions Bar */}
+          {selected.size > 0 && (
+            <div style={{ display:'flex', alignItems:'center', gap:'1rem', padding:'.75rem 1rem', background:'rgba(79,70,229,.08)', borderBottom:'1px solid rgba(79,70,229,.2)' }}>
+              <span style={{ fontSize:'.85rem', fontWeight:700, color:'var(--p)' }}>{selected.size} selected</span>
+              <button className="btn btn-outline" style={{ fontSize:'.8rem', padding:'.3rem .8rem' }}
+                disabled={bulkLoading}
+                onClick={async () => {
+                  if (!confirm(`Delete ${selected.size} emails?`)) return;
+                  setBulkLoading(true);
+                  for (const id of selected) {
+                    try { await api('/emails/' + id, { method:'DELETE' }); } catch {}
+                  }
+                  setSelected(new Set());
+                  setBulkLoading(false);
+                  showToast(`${selected.size} emails deleted.`, 'success');
+                  loadEmails(page);
+                }}>
+                {bulkLoading ? '⏳' : '🗑️ Delete Selected'}
+              </button>
+              <button className="btn btn-outline" style={{ fontSize:'.8rem', padding:'.3rem .8rem' }}
+                onClick={() => setSelected(new Set())}>
+                ✕ Clear
+              </button>
+            </div>
+          )}
           <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>Sender</th><th>Subject</th><th>Category</th><th>Lang</th><th>Status</th><th>Conf</th><th>Time</th></tr></thead>
+              <thead><tr>
+                <th style={{ width:36 }}>
+                  <input type="checkbox"
+                    checked={emails.length > 0 && selected.size === emails.length}
+                    onChange={e => setSelected(e.target.checked ? new Set(emails.map(x => x.id)) : new Set())}
+                    onClick={e => e.stopPropagation()}
+                  />
+                </th>
+                <th>Sender</th><th>Subject</th><th>Category</th><th>Lang</th><th>Status</th><th>Conf</th><th>Time</th><th>Action</th>
+              </tr></thead>
               <tbody>
-                {loading ? <tr><td colSpan={7} style={{ textAlign:'center', padding:'2.5rem', color:'var(--sub)' }}>Loading…</td></tr>
-                  : emails.length === 0 ? <tr><td colSpan={7} style={{ textAlign:'center', padding:'2.5rem', color:'var(--sub)' }}>No emails found.</td></tr>
+                {loading ? <tr><td colSpan={9} style={{ textAlign:'center', padding:'2.5rem', color:'var(--sub)' }}>Loading…</td></tr>
+                  : emails.length === 0 ? <tr><td colSpan={9} style={{ textAlign:'center', padding:'2.5rem', color:'var(--sub)' }}>No emails found.</td></tr>
                   : emails.map(e => (
-                    <tr key={e.id} onClick={() => setDrawerEmailId(e.id)} style={{ cursor: 'pointer' }}>
-                      <td style={{ maxWidth:160, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.sender}</td>
-                      <td style={{ color:'var(--sub)', maxWidth:200, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.subject || '(no subject)'}</td>
-                      <td><span className={`badge badge-${catClass(e.category)}`}>{e.category}</span></td>
-                      <td>{e.language==='ar'?'🇸🇦':e.language==='fr'?'🇫🇷':'🇬🇧'}</td>
-                      <td><span className={`badge badge-${statusClass(e.status)}`}>{statusLabel(e.status)}</span></td>
-                      <td style={{ color: confColor(e.confidence) }}>{e.confidence}%</td>
-                      <td style={{ color:'var(--sub)', whiteSpace:'nowrap' }}>{timeAgo(e.received_at)}</td>
+                    <tr key={e.id} style={{ cursor:'pointer', background: selected.has(e.id) ? 'rgba(79,70,229,.06)' : 'transparent' }}>
+                      <td onClick={ev => ev.stopPropagation()}>
+                        <input type="checkbox" checked={selected.has(e.id)}
+                          onChange={ev => {
+                            const s = new Set(selected);
+                            ev.target.checked ? s.add(e.id) : s.delete(e.id);
+                            setSelected(s);
+                          }} />
+                      </td>
+                      <td style={{ maxWidth:200 }} onClick={() => setDrawerEmailId(e.id)}>
+                        <span title={e.sender} style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', fontWeight:600 }}>{e.sender}</span>
+                      </td>
+                      <td style={{ color:'var(--sub)', maxWidth:200, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} onClick={() => setDrawerEmailId(e.id)}>{e.subject || '(no subject)'}</td>
+                      <td onClick={() => setDrawerEmailId(e.id)}><span className={`badge badge-${catClass(e.category)}`}>{e.category}</span></td>
+                      <td onClick={() => setDrawerEmailId(e.id)}>{e.language==='ar'?'🇸🇦':e.language==='fr'?'🇫🇷':'🇬🇧'}</td>
+                      <td onClick={() => setDrawerEmailId(e.id)}><span className={`badge badge-${statusClass(e.status)}`}>{statusLabel(e.status)}</span></td>
+                      <td style={{ color: confColor(e.confidence) }} onClick={() => setDrawerEmailId(e.id)}>{e.confidence}%</td>
+                      <td style={{ color:'var(--sub)', whiteSpace:'nowrap' }} onClick={() => setDrawerEmailId(e.id)}>{timeAgo(e.received_at)}</td>
+                      <td onClick={ev => ev.stopPropagation()}>
+                        {e.status !== 'ignored' && (
+                          <button
+                            title="Quick Reply"
+                            onClick={() => setQuickReplyId(e.id)}
+                            style={{ background:'rgba(79,70,229,.12)', border:'1px solid rgba(79,70,229,.25)', color:'var(--p)', borderRadius:7, padding:'.25rem .6rem', fontSize:'.75rem', cursor:'pointer', fontWeight:700, whiteSpace:'nowrap' }}>
+                            ⚡ Reply
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
               </tbody>
@@ -427,6 +527,7 @@ export default function Inbox({ showToast }) {
 
       {drawerEmailId && <EmailDrawer emailId={drawerEmailId} onClose={() => setDrawerEmailId(null)} onRefresh={() => loadEmails(page)} showToast={showToast} />}
       {drawerWaId    && <WaDrawer   msgId={drawerWaId}    onClose={() => setDrawerWaId(null)}    onRefresh={() => loadWaMessages(page)} showToast={showToast} />}
+      {quickReplyId  && <QuickReplyPopover emailId={quickReplyId} onClose={() => setQuickReplyId(null)} onRefresh={() => loadEmails(page)} showToast={showToast} />}
     </div>
   );
 }

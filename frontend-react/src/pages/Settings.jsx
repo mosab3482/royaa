@@ -5,10 +5,10 @@ import { api } from '../api';
 /* ─── Provider presets ─────────────────────────────────────────── */
 // Inline SVG logos — no external dependency
 const LOGOS = {
-  gmail: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path fill='%23EA4335' d='M6 40V14l18 13L42 14v26z'/><path fill='%23FBBC05' d='M6 14l18 13L42 14H6z'/><path fill='%23EA4335' d='M6 14h3v26H6z'/><path fill='%23C5221F' d='M39 14h3v26h-3z'/><path fill='%23fff' d='M6 14l18 13L42 14 24 27z'/></svg>`,
+  gmail:   `https://www.gstatic.com/images/branding/product/1x/gmail_2020q4_32dp.png`,
   outlook: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%230078D4'/><path fill='%23fff' d='M28 12h10v24H28z'/><path fill='%2350D9FF' d='M28 12h10v12H28z'/><rect x='30' y='26' width='6' height='2' fill='%23fff'/><rect x='30' y='30' width='6' height='2' fill='%23fff'/><ellipse cx='17' cy='24' rx='9' ry='11' fill='%23fff'/><ellipse cx='17' cy='24' rx='6' ry='8' fill='%230078D4'/></svg>`,
-  yahoo: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%236001D2'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='22' font-weight='bold' font-family='Arial'>Y!</text></svg>`,
-  zoho: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%23E42527'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='14' font-weight='bold' font-family='Arial'>ZOHO</text></svg>`,
+  yahoo:   `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%236001D2'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='22' font-weight='bold' font-family='Arial'>Y!</text></svg>`,
+  zoho:    `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='6' fill='%23E42527'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='14' font-weight='bold' font-family='Arial'>ZOHO</text></svg>`,
 };
 
 const EMAIL_PRESETS = [
@@ -117,6 +117,7 @@ export default function Settings({ showToast }) {
   const [testing,   setTesting]  = useState(false);
   const [testRes,   setTestRes]  = useState(null);
   const [showGuide, setShowGuide]= useState(false);
+  const [plan,      setPlan]     = useState('free');  // current plan
 
   // WhatsApp state
   const [waConnected,  setWaConnected]  = useState(false);
@@ -143,6 +144,8 @@ export default function Settings({ showToast }) {
       const wa = d.whatsapp || {};
       setWaConnected(wa.connected || false);
       setWaDisplay(wa.display_number || '');
+      // Load plan
+      if (d.plan) setPlan(d.plan);
     }).catch(() => {});
   }, []);
 
@@ -489,7 +492,26 @@ export default function Settings({ showToast }) {
             </div>
 
             <div style={{ padding: '1.4rem 1.5rem' }}>
-              {waConnected ? (
+              {/* FREE PLAN UPSELL */}
+              {(plan === 'free' || plan === 'trial') ? (
+                <div style={{ textAlign: 'center', padding: '1.5rem 1rem' }}>
+                  <div style={{ fontSize: '2.5rem', marginBottom: '.8rem' }}>🔒</div>
+                  <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text)', marginBottom: '.4rem' }}>WhatsApp AI Auto-Reply</div>
+                  <div style={{ fontSize: '.84rem', color: 'var(--sub)', lineHeight: 1.7, marginBottom: '1.2rem' }}>
+                    Automatically reply to your customers on WhatsApp — 24/7, in any language.
+                    <br />Available on <strong>Starter</strong>, <strong>Growth</strong>, and <strong>Business</strong> plans.
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem', justifyContent: 'center', marginBottom: '1.2rem' }}>
+                    {['⚡ 24/7 Auto-replies', '🌍 Arabic + English + French', '📊 Message analytics', '🤖 AI-powered responses'].map(f => (
+                      <span key={f} style={{ background: 'rgba(37,211,102,.08)', border: '1px solid rgba(37,211,102,.2)', borderRadius: 20, padding: '.3rem .8rem', fontSize: '.78rem', color: '#34D399', fontWeight: 600 }}>{f}</span>
+                    ))}
+                  </div>
+                  <a href="#billing" style={{ display: 'inline-block', background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', fontWeight: 700, padding: '.75rem 1.8rem', borderRadius: 10, textDecoration: 'none', fontSize: '.9rem', boxShadow: '0 4px 16px rgba(37,211,102,.3)' }}>
+                    🚀 Upgrade to Unlock WhatsApp AI
+                  </a>
+                  <div style={{ fontSize: '.75rem', color: 'var(--sub)', marginTop: '.7rem' }}>Starting at $19/month · Cancel anytime</div>
+                </div>
+              ) : waConnected ? (
                 <div>
                   <div style={{ background: 'rgba(37,211,102,.06)', border: '1px solid rgba(37,211,102,.18)', borderRadius: 14, padding: '1rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
                     <div style={{ width: 44, height: 44, minWidth: 44, borderRadius: 12, background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>💬</div>
@@ -506,7 +528,6 @@ export default function Settings({ showToast }) {
                 </div>
               ) : (
                 <div>
-                  {/* Setup guide toggle */}
                   <button
                     onClick={() => setShowWaGuide(v => !v)}
                     style={{ width: '100%', background: 'rgba(37,211,102,.06)', border: '1px solid rgba(37,211,102,.2)', borderRadius: 10, padding: '.75rem 1rem', marginBottom: '1.2rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#34D399', fontWeight: 700, fontSize: '.82rem' }}
