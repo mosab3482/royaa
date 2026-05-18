@@ -106,7 +106,7 @@ const F = ({ label, hint, children }) => (
   </div>
 );
 
-export default function Settings({ showToast }) {
+export default function Settings({ showToast, onNav }) {
   const [profile,   setProfile]  = useState({ name: '', industry: '', tone: 'professional', default_language: 'ar', signature: '' });
   const [ai,        setAi]       = useState({ ai_instructions: '', auto_send_threshold: 80 });
   const [connected, setConnected]= useState(null);       // { email, provider } if connected via IMAP
@@ -591,9 +591,9 @@ export default function Settings({ showToast }) {
                       <span key={f} style={{ background: 'rgba(37,211,102,.08)', border: '1px solid rgba(37,211,102,.2)', borderRadius: 20, padding: '.3rem .8rem', fontSize: '.78rem', color: '#34D399', fontWeight: 600 }}>{f}</span>
                     ))}
                   </div>
-                  <a href="#billing" style={{ display: 'inline-block', background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', fontWeight: 700, padding: '.75rem 1.8rem', borderRadius: 10, textDecoration: 'none', fontSize: '.9rem', boxShadow: '0 4px 16px rgba(37,211,102,.3)' }}>
+                  <button onClick={() => onNav('billing')} style={{ display: 'inline-block', background: 'linear-gradient(135deg, #25D366, #128C7E)', color: '#fff', fontWeight: 700, padding: '.75rem 1.8rem', borderRadius: 10, fontSize: '.9rem', boxShadow: '0 4px 16px rgba(37,211,102,.3)', border: 'none', cursor: 'pointer' }}>
                     🚀 Upgrade to Unlock WhatsApp AI
-                  </a>
+                  </button>
                   <div style={{ fontSize: '.75rem', color: 'var(--sub)', marginTop: '.7rem' }}>Starting at $19/month · Cancel anytime</div>
                 </div>
               ) : waConnected ? (

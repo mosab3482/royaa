@@ -128,7 +128,7 @@ export default function AuthModal({ tab, onTabChange, onClose }) {
       {/* Logo */}
       <div style={{ textAlign:'center', marginBottom:'1.8rem' }}>
         <div style={{ display:'inline-flex', alignItems:'center', gap:'.5rem', fontWeight:800, fontSize:'1.5rem', color:'#A78BFA' }}>
-          <span style={{ background:'linear-gradient(135deg,#7C3AED,#4F46E5)', borderRadius:9, width:34, height:34, display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1rem' }}>✦</span>
+          <img src="/royaa_logo.png" alt="Royaa" style={{ width:34, height:34, borderRadius:9, objectFit:'cover' }} />
           Royaa
         </div>
         <p style={{ color:'#64748B', fontSize:'.87rem', marginTop:'.4rem' }}>

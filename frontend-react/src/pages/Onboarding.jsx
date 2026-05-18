@@ -115,7 +115,7 @@ export default function Onboarding({ company, onDone }) {
         {/* Logo */}
         <div style={{ textAlign:'center', marginBottom:'1.5rem' }}>
           <div style={{ display:'inline-flex', alignItems:'center', gap:'.5rem', fontWeight:800, fontSize:'1.4rem', color:'#A78BFA' }}>
-            <span style={{ background:'linear-gradient(135deg,#7C3AED,#4F46E5)', borderRadius:9, width:32, height:32, display:'flex', alignItems:'center', justifyContent:'center', color:'#fff', fontSize:'.95rem' }}>✦</span>
+            <img src="/royaa_logo.png" alt="Royaa" style={{ width:32, height:32, borderRadius:9, objectFit:'cover' }} />
             Royaa
           </div>
         </div>

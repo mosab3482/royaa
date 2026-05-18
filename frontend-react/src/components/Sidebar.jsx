@@ -28,7 +28,7 @@ export default function Sidebar({ page, onNav }) {
       {/* ─── Desktop Sidebar ─────────────────────────────────── */}
       <aside className="sidebar">
         <div className="logo">
-          <div className="logo-icon">✦</div>
+          <img src="/royaa_logo.png" alt="Royaa" className="logo-icon" style={{ width:32, height:32, borderRadius:8, objectFit:'cover' }} />
           Royaa
         </div>
 

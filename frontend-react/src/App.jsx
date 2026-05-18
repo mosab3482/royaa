@@ -183,7 +183,7 @@ export default function App() {
     </Suspense>
   );
 
-  const pageProps = { showToast };
+  const pageProps = { showToast, onNav: setPage };
 
   return (
     <div className="app-shell">
@@ -193,7 +193,10 @@ export default function App() {
         {/* Topbar */}
         <div className="topbar">
           <div className="topbar-left">
-            <div className="topbar-logo">✦ Royaa</div>
+            <div className="topbar-logo" style={{ display:'flex', alignItems:'center', gap:'.45rem' }}>
+              <img src="/royaa_logo.png" alt="Royaa" style={{ width:28, height:28, borderRadius:7, objectFit:'cover' }} />
+              <span>Royaa</span>
+            </div>
             <span className="mobile-page-name">{PAGE_NAMES[page] || 'Royaa'}</span>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:'1rem' }}>
