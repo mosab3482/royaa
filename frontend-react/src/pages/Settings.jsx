@@ -274,17 +274,13 @@ export default function Settings({ showToast, onNav }) {
           <F label="Email Signature" hint="Appended at the end of every AI reply.">
             <textarea className="form-control" rows={3} value={profile.signature || ''} onChange={e => setProfile({ ...profile, signature: e.target.value })} placeholder={'Best regards,\nYour Name — Acme Solutions\nsupport@acme.com'} />
           </F>
-          <F label="💬 WhatsApp Number" hint="Include country code, e.g. +966501234567. Enables a WhatsApp reply button in your inbox.">
-            <input className="form-control" type="tel" value={profile.whatsapp_number || ''} onChange={e => setProfile({ ...profile, whatsapp_number: e.target.value })} placeholder="+966501234567" />
-          </F>
           <button className="btn btn-primary" onClick={saveProfile} disabled={saving === 'profile'}>
             {saving === 'profile' ? '⏳ Saving…' : 'Save Profile'}
           </button>
         </div>
 
-        <div>
-          {/* ── Email Connection (App Password) ── */}
-          <div className="card" style={{ marginBottom: '1.5rem', padding: 0, overflow: 'hidden' }}>
+        {/* ── Email Connection (App Password) ── */}
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
 
             {/* — Card header with gradient strip — */}
             <div style={{
@@ -457,7 +453,10 @@ export default function Settings({ showToast, onNav }) {
             </div>
           </div>
 
-          {/* ── AI Config ── */}
+      </div>{/* end grid-2 row 1 */}
+
+      {/* ── Row 2: AI Config + WhatsApp (side by side) ── */}
+      <div className="grid-2" style={{ marginTop: '1.5rem' }}>
           <div className="card">
             <h3 style={{ marginBottom: '.5rem' }}>🤖 AI Configuration</h3>
             <p style={{ fontSize: '.82rem', color: 'var(--sub)', marginBottom: '1.2rem' }}>
@@ -560,9 +559,10 @@ export default function Settings({ showToast, onNav }) {
             <button className="btn btn-primary" style={{ marginTop: '.5rem' }} onClick={saveAI} disabled={saving === 'ai'}>
               {saving === 'ai' ? '⏳ Saving…' : 'Save AI Config'}
             </button>
-          </div>
-          {/* ── WhatsApp Connection ── */}
-          <div className="card" style={{ marginTop: '1.5rem', padding: 0, overflow: 'hidden' }}>
+          </div>{/* end AI Config card */}
+
+        {/* ── WhatsApp Connection ── */}
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             {/* Header */}
             <div style={{ background: 'linear-gradient(135deg, rgba(37,211,102,.2) 0%, rgba(18,140,126,.12) 100%)', borderBottom: '1px solid rgba(37,211,102,.25)', padding: '1.2rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
@@ -645,14 +645,11 @@ export default function Settings({ showToast, onNav }) {
                     </div>
                   )}
 
-                  <F label="Phone Number ID" hint="Found in Meta → WhatsApp → API Setup. Looks like: 123456789012345">
+                   <F label="Phone Number ID" hint="Found in Meta → WhatsApp → API Setup. Looks like: 123456789012345">
                     <input className="form-control" value={waCreds.phone_number_id} onChange={e => setWaCreds({ ...waCreds, phone_number_id: e.target.value })} placeholder="123456789012345" />
                   </F>
                   <F label="Access Token" hint="Permanent system-user token from Meta Business Settings. Starts with EAAxxxxxxx...">
                     <input className="form-control" type="password" value={waCreds.access_token} onChange={e => setWaCreds({ ...waCreds, access_token: e.target.value })} placeholder="EAAxxxxxxxxxxxxxxx" autoComplete="new-password" />
-                  </F>
-                  <F label="Display Phone Number (optional)" hint="Your WhatsApp business number for display, e.g. +966501234567">
-                    <input className="form-control" type="tel" value={waCreds.display_number} onChange={e => setWaCreds({ ...waCreds, display_number: e.target.value })} placeholder="+966501234567" />
                   </F>
                   <button className="btn btn-primary" onClick={connectWhatsApp} disabled={waSaving || !waCreds.phone_number_id || !waCreds.access_token} style={{ background: 'linear-gradient(135deg, #25D366, #128C7E)', boxShadow: '0 4px 16px rgba(37,211,102,.3)', width: '100%' }}>
                     {waSaving ? '⏳ Connecting…' : '💬 Connect WhatsApp'}
@@ -661,8 +658,8 @@ export default function Settings({ showToast, onNav }) {
               )}
             </div>
           </div>
-        </div>
-      </div>
+
+      </div>{/* end grid-2 row 2 */}
     </div>
   );
 }
