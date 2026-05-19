@@ -46,7 +46,12 @@ class AIConfigUpdate(BaseModel):
 
 @router.get("")
 def get_settings(company: Company = Depends(get_current_company)):
+    PAID_PLANS = ("starter", "growth", "business", "basic", "pro")
     return {
+        # ── Subscription plan (needed by frontend to gate WhatsApp feature) ──
+        "plan":        company.plan,
+        "is_paid":     company.plan in PAID_PLANS and company.is_active,
+        "is_active":   company.is_active,
         "profile": {
             "name":             company.name,
             "industry":         company.industry,
@@ -69,9 +74,10 @@ def get_settings(company: Company = Depends(get_current_company)):
             "auto_send_threshold":  company.auto_send_threshold,
         },
         "whatsapp": {
-            "connected":       company.whatsapp_connected or False,
-            "display_number":  company.whatsapp_display_number or "",
-            "phone_number_id": company.whatsapp_phone_number_id or "",
+            "connected":        company.whatsapp_connected or False,
+            "display_number":   company.whatsapp_display_number or "",
+            "phone_number_id":  company.whatsapp_phone_number_id or "",
+            "plan_allowed":     company.plan in PAID_PLANS and company.is_active,
         },
     }
 

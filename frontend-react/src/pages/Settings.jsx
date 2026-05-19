@@ -118,6 +118,7 @@ export default function Settings({ showToast, onNav }) {
   const [testRes,   setTestRes]  = useState(null);
   const [showGuide, setShowGuide]= useState(false);
   const [plan,      setPlan]     = useState('free');  // current plan
+  const [isPaid,    setIsPaid]   = useState(false);   // true for starter/growth/business
 
   // WhatsApp state
   const [waConnected,  setWaConnected]  = useState(false);
@@ -144,8 +145,11 @@ export default function Settings({ showToast, onNav }) {
       const wa = d.whatsapp || {};
       setWaConnected(wa.connected || false);
       setWaDisplay(wa.display_number || '');
-      // Load plan
-      if (d.plan) setPlan(d.plan);
+      // Load plan & paid status
+      if (d.plan)     setPlan(d.plan);
+      if (d.is_paid !== undefined) setIsPaid(d.is_paid);
+      // Also check whatsapp.plan_allowed as fallback
+      if (!d.is_paid && d.whatsapp?.plan_allowed) setIsPaid(true);
     }).catch(() => {});
   }, []);
 
@@ -577,8 +581,8 @@ export default function Settings({ showToast, onNav }) {
             </div>
 
             <div style={{ padding: '1.4rem 1.5rem' }}>
-              {/* FREE PLAN UPSELL */}
-              {(plan === 'free' || plan === 'trial') ? (
+              {/* UPSELL — only shown when NOT on a paid plan */}
+              {!isPaid ? (
                 <div style={{ textAlign: 'center', padding: '1.5rem 1rem' }}>
                   <div style={{ fontSize: '2.5rem', marginBottom: '.8rem' }}>🔒</div>
                   <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text)', marginBottom: '.4rem' }}>WhatsApp AI Auto-Reply</div>
