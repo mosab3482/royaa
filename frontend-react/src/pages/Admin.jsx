@@ -26,10 +26,19 @@ function useToast() {
 }
 
 // ── Plan badge ─────────────────────────────────────────────────────────────────
-const planColor = { trial: '#F59E0B', basic: '#3B82F6', pro: '#8B5CF6' };
+const planColor = {
+  trial:    '#F59E0B',
+  free:     '#94A3B8',
+  starter:  '#3B82F6',
+  growth:   '#8B5CF6',
+  business: '#EC4899',
+  basic:    '#3B82F6',  // legacy
+  pro:      '#8B5CF6',  // legacy
+};
 function PlanBadge({ plan }) {
+  const color = planColor[plan] || '#64748B';
   return (
-    <span style={{ background: planColor[plan] + '22', color: planColor[plan], border: `1px solid ${planColor[plan]}44`, borderRadius: 20, padding: '2px 10px', fontSize: '.75rem', fontWeight: 700 }}>
+    <span style={{ background: color + '22', color: color, border: `1px solid ${color}44`, borderRadius: 20, padding: '2px 10px', fontSize: '.75rem', fontWeight: 700 }}>
       {plan?.toUpperCase()}
     </span>
   );
@@ -119,7 +128,7 @@ export default function Admin() {
   useEffect(() => { if (loggedIn && tab === 'settings') loadSmtp(); }, [tab, loggedIn]);
 
   async function activatePlan(companyId, plan, companyName) {
-    const planLabel = plan === 'basic' ? 'Basic' : 'Pro';
+    const planLabel = { starter: 'Starter ($19)', growth: 'Growth ($49)', business: 'Business ($99)' }[plan] || plan;
     const confirmed = window.confirm(
       `⚠️ Confirm Plan Activation\n\nYou are about to activate the ${planLabel} plan for:\n"${companyName}"\n\nThis will override their current subscription.\nContinue?`
     );
@@ -220,11 +229,13 @@ export default function Admin() {
                 <input placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)}
                   style={{ ...iStyle, width: 180, padding: '.5rem .8rem' }} />
                 <select value={filterPlan} onChange={e => setFilterPlan(e.target.value)}
-                  style={{ ...iStyle, width: 130, padding: '.5rem .8rem', colorScheme: 'dark' }}>
+                  style={{ ...iStyle, width: 140, padding: '.5rem .8rem', colorScheme: 'dark' }}>
                   <option value="" style={{ background: '#1E1E32', color: '#E2E8F0' }}>All Plans</option>
-                  <option value="trial" style={{ background: '#1E1E32', color: '#E2E8F0' }}>Trial</option>
-                  <option value="basic" style={{ background: '#1E1E32', color: '#E2E8F0' }}>Basic</option>
-                  <option value="pro" style={{ background: '#1E1E32', color: '#E2E8F0' }}>Pro</option>
+                  <option value="trial"    style={{ background: '#1E1E32', color: '#E2E8F0' }}>Trial</option>
+                  <option value="free"     style={{ background: '#1E1E32', color: '#E2E8F0' }}>Free</option>
+                  <option value="starter"  style={{ background: '#1E1E32', color: '#E2E8F0' }}>Starter</option>
+                  <option value="growth"   style={{ background: '#1E1E32', color: '#E2E8F0' }}>Growth</option>
+                  <option value="business" style={{ background: '#1E1E32', color: '#E2E8F0' }}>Business</option>
                 </select>
               </div>
               <div style={{ overflowX: 'auto' }}>
@@ -253,20 +264,24 @@ export default function Admin() {
                         </td>
                         <td style={{ padding: '.85rem 1rem' }}>
                           <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
-                            <button onClick={() => activatePlan(c.id, 'basic', c.name)} disabled={activating[c.id + 'basic']}
-                              style={{ background: '#1D4ED822', color: '#60A5FA', border: '1px solid #3B82F666', borderRadius: 6, padding: '.3rem .65rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
-                              {activating[c.id + 'basic'] ? '…' : '+ Basic'}
+                            <button onClick={() => activatePlan(c.id, 'starter', c.name)} disabled={activating[c.id + 'starter']}
+                              style={{ background: '#1D4ED822', color: '#60A5FA', border: '1px solid #3B82F666', borderRadius: 6, padding: '.3rem .6rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
+                              {activating[c.id + 'starter'] ? '…' : '⚡ Starter'}
                             </button>
-                            <button onClick={() => activatePlan(c.id, 'pro', c.name)} disabled={activating[c.id + 'pro']}
-                              style={{ background: '#5B21B622', color: '#A78BFA', border: '1px solid #7C3AED66', borderRadius: 6, padding: '.3rem .65rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
-                              {activating[c.id + 'pro'] ? '…' : '+ Pro'}
+                            <button onClick={() => activatePlan(c.id, 'growth', c.name)} disabled={activating[c.id + 'growth']}
+                              style={{ background: '#5B21B622', color: '#A78BFA', border: '1px solid #7C3AED66', borderRadius: 6, padding: '.3rem .6rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
+                              {activating[c.id + 'growth'] ? '…' : '🚀 Growth'}
+                            </button>
+                            <button onClick={() => activatePlan(c.id, 'business', c.name)} disabled={activating[c.id + 'business']}
+                              style={{ background: '#BE185D22', color: '#F472B6', border: '1px solid #EC489966', borderRadius: 6, padding: '.3rem .6rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
+                              {activating[c.id + 'business'] ? '…' : '🏢 Business'}
                             </button>
                             <button onClick={() => extendTrial(c.id)}
-                              style={{ background: '#78350F22', color: '#FCD34D', border: '1px solid #F59E0B66', borderRadius: 6, padding: '.3rem .65rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
-                              +7d
+                              style={{ background: '#78350F22', color: '#FCD34D', border: '1px solid #F59E0B66', borderRadius: 6, padding: '.3rem .6rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
+                              +7d Trial
                             </button>
                             <button onClick={() => toggleSuspend(c.id)}
-                              style={{ background: c.is_active ? '#7F1D1D22' : '#14532D22', color: c.is_active ? '#FCA5A5' : '#6EE7B7', border: `1px solid ${c.is_active ? '#EF444466' : '#10B98166'}`, borderRadius: 6, padding: '.3rem .65rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
+                              style={{ background: c.is_active ? '#7F1D1D22' : '#14532D22', color: c.is_active ? '#FCA5A5' : '#6EE7B7', border: `1px solid ${c.is_active ? '#EF444466' : '#10B98166'}`, borderRadius: 6, padding: '.3rem .6rem', cursor: 'pointer', fontSize: '.72rem', fontWeight: 700 }}>
                               {c.is_active ? 'Suspend' : 'Activate'}
                             </button>
                           </div>

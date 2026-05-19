@@ -14,16 +14,33 @@ router = APIRouter(prefix="/api/billing", tags=["billing"])
 logger = logging.getLogger(__name__)
 
 PLANS = {
+    "free": {
+        "name": "Free", "price": 0, "emails_limit": 50, "files_limit": 1,
+        "features": ["50 emails/month", "1 knowledge file", "AI auto-replies", "Email dashboard"],
+    },
     "trial": {
         "name": "Free Trial", "price": 0, "emails_limit": 100, "files_limit": 1,
         "features": ["100 emails/month", "1 knowledge file", "AI auto-replies", "Email dashboard"],
     },
+    "starter": {
+        "name": "Starter", "price": 19, "emails_limit": 300, "files_limit": 5,
+        "features": ["300 emails/month", "5 knowledge files", "AI auto-replies", "Full inbox dashboard", "Priority support", "Analytics", "WhatsApp AI Auto-Reply"],
+    },
+    "growth": {
+        "name": "Growth", "price": 49, "emails_limit": 2000, "files_limit": 999,
+        "features": ["2,000 emails/month", "Unlimited knowledge files", "AI auto-replies", "Full inbox + analytics", "24/7 priority support", "Custom AI instructions", "Reply language control", "WhatsApp AI Auto-Reply"],
+    },
+    "business": {
+        "name": "Business", "price": 99, "emails_limit": 999999, "files_limit": 999,
+        "features": ["Unlimited emails", "Everything in Growth", "Multi-user access", "API access", "Dedicated support", "SLA guarantee", "WhatsApp AI Auto-Reply"],
+    },
+    # ── Legacy plan names (backward compatibility) ──
     "basic": {
-        "name": "Basic", "price": 29, "emails_limit": 500, "files_limit": 10,
+        "name": "Basic (Legacy)", "price": 29, "emails_limit": 500, "files_limit": 10,
         "features": ["500 emails/month", "10 knowledge files", "AI auto-replies", "Priority support", "Analytics"],
     },
     "pro": {
-        "name": "Pro", "price": 79, "emails_limit": 999999, "files_limit": 999,
+        "name": "Pro (Legacy)", "price": 79, "emails_limit": 999999, "files_limit": 999,
         "features": ["Unlimited emails", "Unlimited knowledge files", "AI auto-replies", "24/7 support", "Advanced analytics"],
     },
 }
@@ -93,14 +110,18 @@ async def create_stripe_session(
     company: Company = Depends(get_current_company),
 ):
     """Create a Stripe Checkout session for recurring subscription."""
-    if req.plan not in ("basic", "pro"):
+    if req.plan not in ("starter", "growth", "business"):
         raise HTTPException(status_code=400, detail="Invalid plan")
 
     if not settings.STRIPE_SECRET_KEY:
         raise HTTPException(status_code=503, detail="Stripe is not configured on this server.")
 
     stripe.api_key = settings.STRIPE_SECRET_KEY
-    price_id = settings.STRIPE_PRICE_BASIC if req.plan == "basic" else settings.STRIPE_PRICE_PRO
+    price_id = (
+        settings.STRIPE_PRICE_STARTER if req.plan == "starter"
+        else settings.STRIPE_PRICE_GROWTH if req.plan == "growth"
+        else settings.STRIPE_PRICE_BUSINESS
+    )
 
     if not price_id:
         raise HTTPException(
@@ -108,8 +129,7 @@ async def create_stripe_session(
             detail=f"STRIPE_PRICE_{req.plan.upper()} is not configured. Add a recurring Price ID (price_...) to .env"
         )
 
-    # Validate it's a Price ID, not a Product ID
-    if price_id.startswith("prod_"):
+    if price_id and price_id.startswith("prod_"):
         raise HTTPException(
             status_code=503,
             detail=(
@@ -151,7 +171,7 @@ async def confirm_stripe_payment(
     session_id = data.get("session_id")
     plan = data.get("plan")
 
-    if not session_id or plan not in ("basic", "pro"):
+    if not session_id or plan not in ("starter", "growth", "business"):
         raise HTTPException(status_code=400, detail="Invalid request")
 
     stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -332,12 +352,16 @@ async def create_paypal_subscription(
     company: Company = Depends(get_current_company),
 ):
     """Create a PayPal Billing Subscription (auto-renews monthly)."""
-    if req.plan not in ("basic", "pro"):
+    if req.plan not in ("starter", "growth", "business"):
         raise HTTPException(status_code=400, detail="Invalid plan")
     if not settings.PAYPAL_CLIENT_ID or not settings.PAYPAL_CLIENT_SECRET:
         raise HTTPException(status_code=503, detail="PayPal is not configured.")
 
-    plan_id = settings.PAYPAL_PLAN_BASIC if req.plan == "basic" else settings.PAYPAL_PLAN_PRO
+    plan_id = (
+        settings.PAYPAL_PLAN_STARTER if req.plan == "starter"
+        else settings.PAYPAL_PLAN_GROWTH if req.plan == "growth"
+        else settings.PAYPAL_PLAN_BUSINESS
+    )
     if not plan_id:
         raise HTTPException(
             status_code=503,
@@ -436,9 +460,13 @@ async def get_paypal_plan_id(
     The JS SDK calls this, then passes the plan_id to paypal.Buttons createSubscription.
     This avoids any server-side redirect, letting PayPal's own popup handle checkout.
     """
-    if req.plan not in ("basic", "pro"):
+    if req.plan not in ("starter", "growth", "business"):
         raise HTTPException(status_code=400, detail="Invalid plan")
-    plan_id = settings.PAYPAL_PLAN_BASIC if req.plan == "basic" else settings.PAYPAL_PLAN_PRO
+    plan_id = (
+        settings.PAYPAL_PLAN_STARTER if req.plan == "starter"
+        else settings.PAYPAL_PLAN_GROWTH if req.plan == "growth"
+        else settings.PAYPAL_PLAN_BUSINESS
+    )
     if not plan_id:
         raise HTTPException(
             status_code=503,
@@ -459,7 +487,7 @@ async def activate_paypal_subscription(
     db: Session = Depends(get_db),
 ):
     """Verify and activate a PayPal subscription after user approval."""
-    if req.plan not in ("basic", "pro"):
+    if req.plan not in ("starter", "growth", "business"):
         raise HTTPException(status_code=400, detail="Invalid plan")
 
     base = PAYPAL_BASE.get(settings.PAYPAL_MODE, PAYPAL_BASE["sandbox"])
@@ -594,7 +622,7 @@ async def create_paypal_order(
     Frontend redirects user to approval_url; PayPal redirects back with
     ?token=ORDER_ID which the frontend sends to /capture-paypal-order.
     """
-    if req.plan not in ("basic", "pro"):
+    if req.plan not in ("starter", "growth", "business"):
         raise HTTPException(status_code=400, detail="Invalid plan")
     if not settings.PAYPAL_CLIENT_ID or not settings.PAYPAL_CLIENT_SECRET:
         raise HTTPException(status_code=503, detail="PayPal is not configured.")
@@ -662,7 +690,7 @@ async def capture_paypal_order(
     - If status is APPROVED/CREATED: needs server-side capture (redirect flow).
     Handles both flows transparently.
     """
-    if req.plan not in ("basic", "pro"):
+    if req.plan not in ("starter", "growth", "business"):
         raise HTTPException(status_code=400, detail="Invalid plan")
 
     base = PAYPAL_BASE.get(settings.PAYPAL_MODE, PAYPAL_BASE["sandbox"])

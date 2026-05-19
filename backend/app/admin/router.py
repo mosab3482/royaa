@@ -53,8 +53,8 @@ def admin_stats(
     db: Session = Depends(get_db),
 ):
     total_companies = db.query(Company).count()
-    active = db.query(Company).filter(Company.is_active == True, Company.plan != "trial").count()
-    trial = db.query(Company).filter(Company.plan == "trial").count()
+    active = db.query(Company).filter(Company.is_active == True, Company.plan.in_(["starter", "growth", "business"])).count()
+    trial = db.query(Company).filter(Company.plan.in_(["trial", "free"])).count()
 
     today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     emails_today = db.query(Email).filter(Email.received_at >= today_start).count()
@@ -193,6 +193,28 @@ class PlanChangeRequest(BaseModel):
     emails_limit: int = None
 
 
+PLAN_LIMITS = {
+    "trial":    100,
+    "free":     50,
+    "starter":  300,
+    "growth":   2000,
+    "business": 999999,
+    # legacy names (backward compat)
+    "basic":    500,
+    "pro":      999999,
+}
+
+PLAN_AMOUNTS = {
+    "trial":    0.00,
+    "free":     0.00,
+    "starter":  19.00,
+    "growth":   49.00,
+    "business": 99.00,
+    "basic":    29.00,
+    "pro":      79.00,
+}
+
+
 @router.patch("/companies/{company_id}/change-plan")
 def change_plan(
     company_id: str,
@@ -206,10 +228,8 @@ def change_plan(
     c.plan = req.plan
     if req.emails_limit:
         c.emails_limit = req.emails_limit
-    elif req.plan == "basic":
-        c.emails_limit = 500
-    elif req.plan == "pro":
-        c.emails_limit = 999999
+    else:
+        c.emails_limit = PLAN_LIMITS.get(req.plan, 100)
     db.commit()
     logger.info(f"Admin changed {c.name} to plan={req.plan}")
     return {"message": f"Plan changed to {req.plan}"}
@@ -353,9 +373,9 @@ def approve_payment(
     p.status = "completed"
     company = db.query(Company).filter(Company.id == p.company_id).first()
     if company and p.plan:
-        limits = {"basic": 500, "pro": 999999}
         company.plan = p.plan
-        company.emails_limit = limits.get(p.plan, 500)
+        company.emails_limit = PLAN_LIMITS.get(p.plan, 100)
+        company.is_active = True
 
     db.commit()
     logger.info(f"Admin approved payment {payment_id} for company {p.company_id}")
@@ -388,8 +408,11 @@ def create_first_admin(req: CreateAdminRequest, db: Session = Depends(get_db)):
 # ─── Manual Subscription Activation ──────────────────────────────────────────
 
 class ActivateSubscriptionRequest(BaseModel):
-    plan: str          # "basic" or "pro"
+    plan: str          # "starter", "growth", or "business"
     months: int = 1    # How many months to give (for tracking purposes)
+
+
+ALLOWED_PLANS = ("free", "trial", "starter", "growth", "business", "basic", "pro")
 
 
 @router.post("/companies/{company_id}/activate-subscription")
@@ -399,25 +422,26 @@ def activate_subscription(
     admin: Admin = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    """Manually activate Basic or Pro subscription for a company."""
+    """Manually activate any subscription plan for a company."""
     c = db.query(Company).filter(Company.id == company_id).first()
     if not c:
         raise HTTPException(status_code=404, detail="Company not found")
 
     plan = req.plan.lower()
-    if plan not in ("basic", "pro", "trial"):
-        raise HTTPException(status_code=400, detail="Plan must be: basic, pro, or trial")
+    if plan not in ALLOWED_PLANS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Plan must be one of: {', '.join(ALLOWED_PLANS)}"
+        )
 
-    limits = {"trial": 100, "basic": 500, "pro": 999999}
     c.plan = plan
-    c.emails_limit = limits[plan]
+    c.emails_limit = PLAN_LIMITS.get(plan, 100)
     c.is_active = True
 
     # Record manual payment
-    amount_map = {"basic": 29.00, "pro": 79.00, "trial": 0.00}
     p = Payment(
         company_id=c.id,
-        amount=amount_map.get(plan, 0),
+        amount=PLAN_AMOUNTS.get(plan, 0),
         currency="USD",
         payment_method="manual_admin",
         plan=plan,

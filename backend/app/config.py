@@ -26,16 +26,24 @@ class Settings(BaseSettings):
     PAYPAL_MODE: str = "sandbox"  # sandbox or live
     # PayPal recurring billing plan IDs (for auto-renewal subscriptions)
     # Create these at: developer.paypal.com → My Apps → Sandbox → Products → Plans
-    PAYPAL_PLAN_BASIC: str = ""   # monthly recurring plan ID for Basic ($29/mo)
-    PAYPAL_PLAN_PRO: str = ""     # monthly recurring plan ID for Pro ($79/mo)
+    PAYPAL_PLAN_STARTER:  str = ""   # monthly recurring plan ID for Starter ($19/mo)
+    PAYPAL_PLAN_GROWTH:   str = ""   # monthly recurring plan ID for Growth ($49/mo)
+    PAYPAL_PLAN_BUSINESS: str = ""   # monthly recurring plan ID for Business ($99/mo)
+    # ── Legacy aliases (keep for backward compatibility) ──
+    PAYPAL_PLAN_BASIC: str = ""   # old Basic ($29/mo)
+    PAYPAL_PLAN_PRO:   str = ""   # old Pro ($79/mo)
 
     # Stripe (for card payments with auto-renewal)
     STRIPE_SECRET_KEY: str = ""
     STRIPE_PUBLISHABLE_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
     # Create these in Stripe dashboard → Products → Prices
-    STRIPE_PRICE_BASIC: str = ""   # monthly recurring price ID for Basic plan
-    STRIPE_PRICE_PRO: str = ""     # monthly recurring price ID for Pro plan
+    STRIPE_PRICE_STARTER:  str = ""   # monthly recurring price ID for Starter plan
+    STRIPE_PRICE_GROWTH:   str = ""   # monthly recurring price ID for Growth plan
+    STRIPE_PRICE_BUSINESS: str = ""   # monthly recurring price ID for Business plan
+    # ── Legacy aliases ──
+    STRIPE_PRICE_BASIC: str = ""   # old Basic plan price ID
+    STRIPE_PRICE_PRO:   str = ""   # old Pro plan price ID
 
     # System SMTP (for sending trial warning emails)
     SYSTEM_SMTP_HOST: str = "smtp.gmail.com"

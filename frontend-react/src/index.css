@@ -620,6 +620,16 @@ select option {
   /* Plan cards in billing page */
   .plans-grid { grid-template-columns: 1fr !important; }
 
+  /* Billing page — smaller buttons on mobile */
+  .btn-paypal {
+    font-size: .8rem;
+    padding: .55rem .8rem;
+  }
+  .plan-card { padding: 1.2rem 1rem; gap: .7rem; }
+  .plan-price { font-size: 1.8rem; }
+  .plan-name  { font-size: 1rem; }
+  .plan-features li { font-size: .82rem; }
+
   /* Stat values auto-size on very small screens */
   .stat-val {
     font-size: clamp(1.2rem, 5vw, 1.9rem);
