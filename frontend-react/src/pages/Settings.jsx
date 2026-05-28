@@ -632,7 +632,7 @@ export default function Settings({ showToast, onNav }) {
                         ['2', 'In your app dashboard → Add Product → WhatsApp → Set up'],
                         ['3', 'Go to WhatsApp → API Setup — you will see your Phone Number ID and a temporary Token'],
                         ['4', 'For a permanent token: go to Business Settings → System Users → Add → Generate Token with whatsapp_business_messaging permission'],
-                        ['5', 'Go to WhatsApp → Configuration → Webhook → Edit → set URL to: https://royaa.site/api/whatsapp/webhook and Verify Token to: royaa-webhook-secret-2025'],
+                        ['5', 'Go to WhatsApp → Configuration → Webhook → Edit → set URL to: https://royaa.site/api/whatsapp/webhook and Verify Token to: royaa-webhook-alaa-secret-2005'],
                         ['6', 'Subscribe to the messages field → Save'],
                         ['7', 'Paste your Phone Number ID and Access Token below and click Connect'],
                       ].map(([n, t]) => (

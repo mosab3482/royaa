@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     # WhatsApp Business API (Meta Cloud API)
     # Set WHATSAPP_VERIFY_TOKEN to any secret string — enter the SAME string
     # in the Meta Developer Portal → WhatsApp → Configuration → Webhook → Verify Token
-    WHATSAPP_VERIFY_TOKEN: str = "royaa-webhook-secret-2025"
+    WHATSAPP_VERIFY_TOKEN: str = "royaa-webhook-alaa-secret-2005"
 
     class Config:
         env_file = ".env"

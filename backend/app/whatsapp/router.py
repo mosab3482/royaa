@@ -35,7 +35,7 @@ from app.config import settings
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp"])
 logger = logging.getLogger(__name__)
 
-PAID_PLANS = ("starter", "growth", "business")
+PAID_PLANS = ("trial", "starter", "growth", "business")
 
 
 # ── Pydantic schemas ──────────────────────────────────────────────────────────
@@ -61,10 +61,11 @@ def verify_webhook(request: Request):
     mode      = params.get("hub.mode")
     token     = params.get("hub.verify_token")
     challenge = params.get("hub.challenge")
+    logger.info(f"Webhook verify request — mode={mode}, token={token!r}, challenge={challenge!r}")
     if mode == "subscribe" and token == settings.WHATSAPP_VERIFY_TOKEN:
         logger.info("WhatsApp webhook verified ✅")
         return PlainTextResponse(content=challenge)
-    logger.warning(f"Webhook verification FAILED — got token: '{token}'")
+    logger.warning(f"Webhook verification FAILED — got token: '{token}', expected: '{settings.WHATSAPP_VERIFY_TOKEN}'")
     raise HTTPException(status_code=403, detail="Webhook verification failed")
 
 
@@ -75,7 +76,10 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
     try:
         body = await request.json()
     except Exception:
+        logger.warning("Webhook POST — failed to parse JSON body")
         return {"status": "ok"}
+
+    logger.info(f"WhatsApp webhook POST received — keys: {list(body.keys())}")
 
     try:
         for entry in body.get("entry", []):
@@ -83,9 +87,23 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
                 value           = change.get("value", {})
                 phone_number_id = value.get("metadata", {}).get("phone_number_id")
                 messages        = value.get("messages", [])
+                statuses        = value.get("statuses", [])
 
-                if not phone_number_id or not messages:
+                # Handle status updates (delivered, read, sent) — just log them
+                if statuses:
+                    for st in statuses:
+                        logger.info(f"WA status update: {st.get('status')} for msg {st.get('id', '?')}")
                     continue
+
+                if not phone_number_id:
+                    logger.warning(f"Webhook entry missing phone_number_id — value keys: {list(value.keys())}")
+                    continue
+
+                if not messages:
+                    logger.info(f"Webhook entry for {phone_number_id} — no messages (field: {change.get('field', '?')})")
+                    continue
+
+                logger.info(f"Processing {len(messages)} message(s) for phone_number_id={phone_number_id}")
 
                 # Route to the company that owns this phone number
                 company = db.query(Company).filter(
@@ -95,7 +113,15 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
                 ).first()
 
                 if not company:
-                    logger.warning(f"No company for phone_number_id: {phone_number_id}")
+                    # Log all registered phone numbers to help debug
+                    all_wa = db.query(Company.id, Company.name, Company.whatsapp_phone_number_id).filter(
+                        Company.whatsapp_connected == True,
+                    ).all()
+                    registered = [(c.name, c.whatsapp_phone_number_id) for c in all_wa]
+                    logger.warning(
+                        f"No company for phone_number_id={phone_number_id}. "
+                        f"Registered WA companies: {registered}"
+                    )
                     continue
 
                 if company.plan not in PAID_PLANS:
@@ -108,6 +134,7 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
 
                 for msg in messages:
                     if msg.get("type") != "text":
+                        logger.info(f"[{company.name}] Skipping non-text message type: {msg.get('type')}")
                         continue   # Only handle text messages
 
                     wa_id       = msg.get("id")
@@ -115,6 +142,7 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
                     text_body   = msg.get("text", {}).get("body", "")
 
                     if not wa_id or not from_number or not text_body:
+                        logger.warning(f"[{company.name}] Incomplete message — id={wa_id}, from={from_number}, body_len={len(text_body)}")
                         continue
 
                     # Dedup — never process the same message twice
@@ -122,6 +150,7 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
                         WhatsAppMessage.wa_message_id == wa_id,
                         WhatsAppMessage.company_id    == company.id,
                     ).first():
+                        logger.info(f"[{company.name}] Skipping duplicate message: {wa_id}")
                         continue
 
                     logger.info(f"[{company.name}] New WA from {from_number}: {text_body[:80]}")
@@ -138,7 +167,7 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
                             db=db,
                         )
                     except Exception as e:
-                        logger.error(f"[{company.name}] AI error for WA: {e}")
+                        logger.error(f"[{company.name}] AI error for WA: {e}", exc_info=True)
                         result = {"reply": "", "confidence": 0, "category": "General Inquiry"}
 
                     confidence = result["confidence"]
@@ -204,10 +233,10 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
                         ))
 
                     db.commit()
-                    logger.info(f"[{company.name}] WA done → {wa_msg.status} ({confidence}%)")
+                    logger.info(f"[{company.name}] WA saved ✅ → {wa_msg.status} ({confidence}%)")
 
     except Exception as e:
-        logger.error(f"Webhook error: {e}")
+        logger.error(f"Webhook error: {e}", exc_info=True)
 
     return {"status": "ok"}   # Always 200
 
