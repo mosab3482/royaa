@@ -29,7 +29,7 @@ from app.auth.middleware import get_current_company
 from app.utils.encryption import encrypt, decrypt
 from app.utils.language import detect_language
 from app.services.ai_service import generate_reply
-from app.whatsapp.service import send_whatsapp_message
+from app.whatsapp.service import send_whatsapp_message, verify_whatsapp_credentials
 from app.config import settings
 
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp"])
@@ -260,12 +260,26 @@ def connect_whatsapp(
 ):
     if company.plan not in PAID_PLANS:
         raise HTTPException(status_code=403, detail="WhatsApp requires Starter, Growth or Business plan.")
-    company.whatsapp_phone_number_id = req.phone_number_id.strip()
-    company.whatsapp_token_encrypted = encrypt(req.access_token.strip())
-    company.whatsapp_display_number  = (req.display_number or "").strip()
+
+    phone_id = req.phone_number_id.strip()
+    token    = req.access_token.strip()
+
+    if not phone_id or not token:
+        raise HTTPException(status_code=400, detail="Phone Number ID and Access Token are required.")
+
+    # Verify credentials with Meta Graph API before saving
+    ok, message, display_number = verify_whatsapp_credentials(phone_id, token)
+    if not ok:
+        raise HTTPException(status_code=400, detail=message)
+
+    # Credentials verified — save to database
+    company.whatsapp_phone_number_id = phone_id
+    company.whatsapp_token_encrypted = encrypt(token)
+    company.whatsapp_display_number  = display_number or (req.display_number or "").strip()
     company.whatsapp_connected       = True
     db.commit()
-    return {"message": "WhatsApp connected ✅"}
+    logger.info(f"[{company.name}] WhatsApp connected — phone={display_number}, id={phone_id}")
+    return {"message": message, "display_number": display_number}
 
 
 @router.delete("/disconnect")

@@ -226,12 +226,15 @@ export default function Settings({ showToast, onNav }) {
     }
     setWaSaving(true);
     try {
-      await api('/whatsapp/connect', { method: 'POST', body: JSON.stringify(waCreds) });
+      const res = await api('/whatsapp/connect', { method: 'POST', body: JSON.stringify(waCreds) });
       setWaConnected(true);
-      setWaDisplay(waCreds.display_number || waCreds.phone_number_id);
+      setWaDisplay(res.display_number || waCreds.phone_number_id);
       setWaCreds({ phone_number_id: '', access_token: '', display_number: '' });
-      showToast('WhatsApp connected! ✅', 'success');
-    } catch (e) { showToast('Connection failed: ' + e.message, 'error'); }
+      showToast(res.message || 'WhatsApp connected! ✅', 'success');
+    } catch (e) {
+      // Show the specific error from the backend (e.g. "Invalid Access Token")
+      showToast(e.message || 'Connection failed. Please check your credentials.', 'error');
+    }
     setWaSaving(false);
   }
 
