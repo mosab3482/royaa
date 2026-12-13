@@ -31,14 +31,13 @@ Each company is an isolated tenant with its own mailbox, knowledge base, setting
 
 - **Gmail & Outlook OAuth** (XOAUTH2 IMAP/SMTP, encrypted tokens with auto-refresh) plus manual IMAP/SMTP with app passwords
 - **Knowledge-base grounded replies** — upload PDF / DOCX / XLSX / TXT; text is extracted and injected into the prompt
-- **Language detection** — replies in the sender's language (Arabic, English, French)
+- **Language detection** — replies in the sender's language (Arabic, English, French), with Arabic RTL support
 - **Confidence-based routing** — auto-send, human review or escalation
 - **Dashboard & inbox** — stats and charts, filter, edit AI reply, send, escalate
 - **Subscriptions** — Stripe and PayPal with auto-renewal, webhooks, trial limits and monthly usage reset
 - **Email verification (OTP), password reset, social sign-in**
 - **Admin panel**, in-app notifications and a WhatsApp integration module
-- **Security** — bcrypt passwords, JWT, Fernet-encrypted credentials, rate limiting (slowapi)
-- **Bilingual UI** (Arabic / English) with RTL support
+- **Security** — bcrypt passwords, JWT, Fernet-encrypted credentials and OAuth tokens
 
 ## Architecture
 
@@ -70,7 +69,7 @@ Incoming email (IMAP poll) → detect language → load company knowledge base
 
 | Area | Tools |
 |---|---|
-| Backend | Python, FastAPI, SQLAlchemy 2, Pydantic v2, APScheduler, slowapi |
+| Backend | Python, FastAPI, SQLAlchemy 2, Pydantic v2, APScheduler |
 | AI | Groq API (LLaMA 3.3 70B), langdetect |
 | Data | PostgreSQL 15 |
 | Frontend | React 19, Vite, React Router, Chart.js |
