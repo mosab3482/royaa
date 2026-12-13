@@ -11,3 +11,10 @@ dist/
 build/
 postgres_data/
 .DS_Store
+
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+node_modules/
+*.log
