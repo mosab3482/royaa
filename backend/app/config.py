@@ -1,5 +1,8 @@
+import logging
 import os
 from pydantic_settings import BaseSettings
+
+logger = logging.getLogger(__name__)
 
 class Settings(BaseSettings):
     # Database
@@ -80,11 +83,23 @@ class Settings(BaseSettings):
     MAX_FILES_PER_COMPANY: int = 10
 
     # WhatsApp Business API (Meta Cloud API)
-    # Set WHATSAPP_VERIFY_TOKEN to any secret string — enter the SAME string
+    # Set WHATSAPP_VERIFY_TOKEN to a long random string — enter the SAME string
     # in the Meta Developer Portal → WhatsApp → Configuration → Webhook → Verify Token
-    WHATSAPP_VERIFY_TOKEN: str = "royaa-webhook-alaa-secret-2005"
+    WHATSAPP_VERIFY_TOKEN: str = ""  # required for webhook verification; no default on purpose
 
     class Config:
         env_file = ".env"
 
 settings = Settings()
+
+
+def warn_on_default_secrets(cfg: "Settings") -> None:
+    """Log a loud warning when insecure development defaults are still in use."""
+    for name in ("SECRET_KEY", "ADMIN_SECRET_KEY"):
+        if getattr(cfg, name).startswith("changeme"):
+            logger.warning("%s is still the built-in development default - set a strong random value before deploying.", name)
+    if not cfg.ENCRYPTION_KEY:
+        logger.warning("ENCRYPTION_KEY is empty - stored mailbox credentials cannot be decrypted across restarts.")
+
+
+warn_on_default_secrets(settings)

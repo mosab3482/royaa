@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
+import hmac
 import logging
 
 from app.database import get_db
@@ -61,11 +62,16 @@ def verify_webhook(request: Request):
     mode      = params.get("hub.mode")
     token     = params.get("hub.verify_token")
     challenge = params.get("hub.challenge")
-    logger.info(f"Webhook verify request — mode={mode}, token={token!r}, challenge={challenge!r}")
-    if mode == "subscribe" and token == settings.WHATSAPP_VERIFY_TOKEN:
-        logger.info("WhatsApp webhook verified ✅")
+    expected = settings.WHATSAPP_VERIFY_TOKEN
+    if (
+        mode == "subscribe"
+        and expected
+        and token
+        and hmac.compare_digest(token.encode(), expected.encode())
+    ):
+        logger.info("WhatsApp webhook verified")
         return PlainTextResponse(content=challenge)
-    logger.warning(f"Webhook verification FAILED — got token: '{token}', expected: '{settings.WHATSAPP_VERIFY_TOKEN}'")
+    logger.warning("WhatsApp webhook verification failed (mode=%s)", mode)
     raise HTTPException(status_code=403, detail="Webhook verification failed")
 
 
@@ -239,139 +245,6 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
         logger.error(f"Webhook error: {e}", exc_info=True)
 
     return {"status": "ok"}   # Always 200
-
-
-# ── Webhook diagnostics (remove in production when stable) ────────────────────
-@router.get("/webhook/diagnose")
-def diagnose_webhook(db: Session = Depends(get_db)):
-    """
-    Public diagnostic endpoint to check webhook readiness.
-    Call from browser: https://royaa.site/api/whatsapp/webhook/diagnose
-    """
-    # Check all companies with WhatsApp connected
-    companies = db.query(Company).filter(
-        Company.whatsapp_connected == True,
-    ).all()
-
-    registered = []
-    for c in companies:
-        registered.append({
-            "company_name": c.name,
-            "phone_number_id": c.whatsapp_phone_number_id,
-            "plan": c.plan,
-            "is_active": c.is_active,
-            "trial_expired": c.trial_expired,
-            "plan_allowed": c.plan in PAID_PLANS,
-            "has_token": bool(c.whatsapp_token_encrypted),
-        })
-
-    return {
-        "webhook_url": "https://royaa.site/api/whatsapp/webhook",
-        "verify_token": settings.WHATSAPP_VERIFY_TOKEN,
-        "registered_companies": registered,
-        "total_wa_messages_in_db": db.query(WhatsAppMessage).count(),
-        "checklist": {
-            "1_webhook_url_set": "Go to Meta Developer Portal → WhatsApp → Configuration → Webhook URL → set to: https://royaa.site/api/whatsapp/webhook",
-            "2_verify_token_set": f"Set Verify Token to: {settings.WHATSAPP_VERIFY_TOKEN}",
-            "3_click_verify": "Click 'Verify and Save' — Meta will send GET with hub.challenge",
-            "4_subscribe_messages": "Under Webhook Fields → check 'messages' → click Subscribe",
-            "5_phone_linked": "Make sure the phone number is added to the WhatsApp app in Meta",
-            "6_test_number_registered": "For test mode: the sender number must be registered as a test number in Meta",
-        },
-    }
-
-
-@router.post("/webhook/simulate")
-def simulate_webhook(db: Session = Depends(get_db)):
-    """
-    Simulate a Meta webhook POST to test the full pipeline.
-    This creates a fake message payload and processes it through the real handler.
-    Call via: curl -X POST https://royaa.site/api/whatsapp/webhook/simulate
-    """
-    # Find first connected company
-    company = db.query(Company).filter(
-        Company.whatsapp_connected == True,
-        Company.is_active == True,
-    ).first()
-
-    if not company:
-        return {
-            "error": "No company with WhatsApp connected found",
-            "fix": "Go to Settings → Connect WhatsApp with valid credentials",
-        }
-
-    phone_id = company.whatsapp_phone_number_id
-    if not phone_id:
-        return {"error": "Company has no phone_number_id stored"}
-
-    # Check plan
-    if company.plan not in PAID_PLANS:
-        return {
-            "error": f"Company plan '{company.plan}' is not in PAID_PLANS {PAID_PLANS}",
-            "fix": "Change company plan to one of: trial, starter, growth, business",
-        }
-
-    if company.trial_expired:
-        return {"error": "Company trial has expired"}
-
-    import uuid
-    fake_wa_id = f"wamid.simulate_{uuid.uuid4().hex[:12]}"
-
-    # Process directly (same logic as webhook handler)
-    from_number = "15556511855"
-    text_body = "هذه رسالة اختبار من نظام التشخيص — This is a diagnostic test message from Royaa"
-
-    language = detect_language(text_body)
-
-    try:
-        result = generate_reply(
-            subject="WhatsApp Message",
-            body=text_body,
-            language=language,
-            company=company,
-            db=db,
-        )
-    except Exception as e:
-        result = {"reply": f"[AI error: {e}]", "confidence": 0, "category": "General Inquiry"}
-
-    confidence = result["confidence"]
-    category = result["category"]
-    reply_text = result["reply"]
-
-    wa_msg = WhatsAppMessage(
-        company_id=company.id,
-        wa_message_id=fake_wa_id,
-        from_number=from_number,
-        body=text_body,
-        language=language,
-        category=category,
-        confidence=confidence,
-        status="pending_review",
-        received_at=datetime.utcnow(),
-    )
-    db.add(wa_msg)
-    db.flush()
-
-    db.add(WhatsAppReply(
-        message_id=wa_msg.id,
-        company_id=company.id,
-        reply_body=reply_text,
-        status="draft",
-    ))
-    db.commit()
-
-    logger.info(f"[SIMULATE] Test message saved for {company.name} — id={wa_msg.id}")
-
-    return {
-        "status": "success",
-        "message": "Test message saved to database — check your Inbox → WhatsApp tab",
-        "company": company.name,
-        "phone_number_id": phone_id,
-        "wa_message_id": fake_wa_id,
-        "msg_id": wa_msg.id,
-        "ai_reply_preview": reply_text[:200] if reply_text else "(empty)",
-        "confidence": confidence,
-    }
 
 
 # ── Connection management ─────────────────────────────────────────────────────
