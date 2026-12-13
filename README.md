@@ -13,6 +13,8 @@
 ![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
+
+[![CI](https://github.com/mosab3482/mailai-saas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mosab3482/mailai-saas/actions/workflows/ci.yml)
 </div>
 
 ## Overview
@@ -103,6 +105,7 @@ See [`.env.example`](.env.example) for the full list. Main groups:
 |---|---|
 | Core | `DATABASE_URL`, `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `FRONTEND_URL` |
 | AI | `GROQ_API_KEY` |
+| WhatsApp | `WHATSAPP_VERIFY_TOKEN` (required; must match the token entered in the Meta portal) |
 | OAuth | `GOOGLE_CLIENT_ID/SECRET`, `MICROSOFT_CLIENT_ID/SECRET` |
 | Billing | `STRIPE_*`, `PAYPAL_*` |
 | System email | `SYSTEM_SMTP_*` |
@@ -209,6 +212,16 @@ Interactive docs are served by FastAPI at `/docs` when the API is running.
 
 Both Stripe (card) and PayPal (subscription) auto-renew monthly.
 Monthly email counter resets automatically on the 1st of each month.
+
+## Tests
+
+```bash
+cd backend
+pip install -r requirements.txt pytest httpx
+pytest
+```
+
+Tests cover language detection, credential encryption and WhatsApp webhook verification. CI also builds the React frontend.
 
 ## Production checklist
 
