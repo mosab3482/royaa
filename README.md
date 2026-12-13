@@ -1,77 +1,119 @@
-# MailAI SaaS — Complete Setup Guide
+<div align="center">
 
-## ✅ Current Status: FULLY OPERATIONAL
+# 📬 Royaa — AI Email Auto-Responder (MailAI SaaS)
 
-All services are running. Last verified: 2026-05-09
+**A multi-tenant SaaS that reads a company's inbox, drafts replies with an LLM grounded in the company's own documents, and sends them automatically or routes them to a human — based on confidence.**
 
----
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Python](https://img.shields.io/badge/Python_3-3776AB?logo=python&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
+![Groq](https://img.shields.io/badge/Groq_LLaMA_3.3-F55036)
+![Stripe](https://img.shields.io/badge/Stripe-635BFF?logo=stripe&logoColor=white)
+![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-## 🏗️ Architecture
+</div>
+
+## Overview
+
+Support inboxes are full of repetitive questions. Royaa connects to a company's Gmail / Outlook (or any IMAP mailbox), classifies each incoming email, drafts a reply from the company's **own knowledge base** (PDF, DOCX, XLSX, TXT), and then decides what to do based on the model's confidence:
+
+| Confidence | Action |
+|---|---|
+| ≥ threshold (default 80%) | Reply is sent automatically |
+| 40 – 79% | Held for human review (edit, then send) |
+| < 40% | Escalated to a human |
+
+Each company is an isolated tenant with its own mailbox, knowledge base, settings, billing plan and notifications.
+
+## Features
+
+- **Gmail & Outlook OAuth** (XOAUTH2 IMAP/SMTP, encrypted tokens with auto-refresh) plus manual IMAP/SMTP with app passwords
+- **Knowledge-base grounded replies** — upload PDF / DOCX / XLSX / TXT; text is extracted and injected into the prompt
+- **Language detection** — replies in the sender's language (Arabic, English, French)
+- **Confidence-based routing** — auto-send, human review or escalation
+- **Dashboard & inbox** — stats and charts, filter, edit AI reply, send, escalate
+- **Subscriptions** — Stripe and PayPal with auto-renewal, webhooks, trial limits and monthly usage reset
+- **Email verification (OTP), password reset, social sign-in**
+- **Admin panel**, in-app notifications and a WhatsApp integration module
+- **Security** — bcrypt passwords, JWT, Fernet-encrypted credentials, rate limiting (slowapi)
+- **Bilingual UI** (Arabic / English) with RTL support
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser<br/>React + Vite] -->|HTTPS| N[Nginx]
+    N --> A[FastAPI]
+    A --> DB[(PostgreSQL)]
+    S[APScheduler<br/>poll every 60s] --> IMAP[Gmail / Outlook / IMAP]
+    S --> AI[AI service<br/>Groq LLaMA 3.3 70B]
+    KB[(Company knowledge base)] --> AI
+    AI --> D{Confidence}
+    D -->|high| SMTP[Send via SMTP / OAuth]
+    D -->|medium| R[Human review queue]
+    D -->|low| E[Escalate]
+    A <--> P[Stripe · PayPal]
+    A <--> O[Google · Microsoft OAuth]
+```
+
+## AI Pipeline
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                      NGINX :80                       │
-│              (Frontend + API Proxy)                  │
-└──────────────┬──────────────────────────────────────┘
-               │
-    ┌──────────┴──────────┐
-    │                     │
-┌───▼──────┐      ┌───────▼────────┐     ┌────────────┐
-│ Frontend │      │  FastAPI :8000 │────►│ PostgreSQL │
-│  (HTML)  │      │   (API + AI)   │     │  :5432     │
-└──────────┘      └───────┬────────┘     └────────────┘
-                          │
-                  ┌───────▼────────┐
-                  │  APScheduler   │
-                  │ (IMAP Polling  │
-                  │  Every 60s)    │
-                  └────────────────┘
+Incoming email (IMAP poll) → detect language → load company knowledge base
+  → LLaMA 3.3 70B (Groq) → reply + confidence (0-100) + category
+  → apply threshold → auto-send | human review | escalate
 ```
 
----
+## Tech Stack
 
-## 🚀 Quick Start
+| Area | Tools |
+|---|---|
+| Backend | Python, FastAPI, SQLAlchemy 2, Pydantic v2, APScheduler, slowapi |
+| AI | Groq API (LLaMA 3.3 70B), langdetect |
+| Data | PostgreSQL 15 |
+| Frontend | React 19, Vite, React Router, Chart.js |
+| Payments | Stripe, PayPal subscriptions |
+| Auth / security | JWT, bcrypt, Fernet encryption, OAuth 2.0 |
+| Infra | Docker Compose, Nginx |
+
+## Getting Started
 
 ```bash
-# Start everything
+git clone https://github.com/mosab3482/mailai-saas.git
+cd mailai-saas
+cp .env.example .env        # fill in your own keys (never commit .env)
 docker compose up -d --build
 
-# Check status
-docker compose ps
-
-# View logs
-docker logs mailai_api -f
-
-# Health check
 curl http://localhost:8000/api/health
 ```
 
----
+Generate the secrets you need:
 
-## 🔑 Environment Variables (.env)
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"                          # SECRET_KEY / ADMIN_SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # ENCRYPTION_KEY
+```
 
-| Variable | Status | Description |
-|---|---|---|
-| `GROQ_API_KEY` | ✅ Set | LLaMA 3.3 70B AI |
-| `ENCRYPTION_KEY` | ✅ Set | Fernet key for passwords |
-| `SECRET_KEY` | ✅ Set | JWT signing |
-| `GOOGLE_CLIENT_ID` | ✅ Set | Gmail OAuth |
-| `GOOGLE_CLIENT_SECRET` | ✅ Set | Gmail OAuth |
-| `MICROSOFT_CLIENT_ID` | ✅ Set | Outlook OAuth |
-| `MICROSOFT_CLIENT_SECRET` | ✅ Set | Outlook OAuth |
-| `PAYPAL_CLIENT_ID` | ✅ Set | PayPal Sandbox |
-| `PAYPAL_PLAN_BASIC` | ✅ Set | $29/mo plan |
-| `PAYPAL_PLAN_PRO` | ✅ Set | $79/mo plan |
-| `STRIPE_SECRET_KEY` | ✅ Set | Stripe test |
-| `STRIPE_PRICE_BASIC` | ✅ Set | $29/mo price |
-| `STRIPE_PRICE_PRO` | ✅ Set | $79/mo price |
-| `SYSTEM_SMTP_*` | ✅ Set | Verification emails |
-| `YAHOO_CLIENT_ID` | ❌ Empty | Yahoo OAuth (optional) |
-| `STRIPE_WEBHOOK_SECRET` | ❌ Empty | Add for production |
+### Environment variables
 
----
+See [`.env.example`](.env.example) for the full list. Main groups:
 
-## 📡 Complete API Reference
+| Group | Variables |
+|---|---|
+| Core | `DATABASE_URL`, `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `FRONTEND_URL` |
+| AI | `GROQ_API_KEY` |
+| OAuth | `GOOGLE_CLIENT_ID/SECRET`, `MICROSOFT_CLIENT_ID/SECRET` |
+| Billing | `STRIPE_*`, `PAYPAL_*` |
+| System email | `SYSTEM_SMTP_*` |
+
+> ⚠️ Never commit real keys. Use `.env` locally (git-ignored) and your host's secret manager in production.
+
+## API Reference
+
+Interactive docs are served by FastAPI at `/docs` when the API is running.
+
 
 ### Auth
 | Method | Endpoint | Description |
@@ -146,33 +188,7 @@ curl http://localhost:8000/api/health
 | GET | `/api/notifications` | List notifications |
 | PATCH | `/api/notifications/read-all` | Mark all as read |
 
----
-
-## 🤖 AI Pipeline
-
-```
-New Email Arrives (via IMAP polling every 60s)
-         │
-         ▼
- Detect Language (Arabic/English/French)
-         │
-         ▼
- Load Company Knowledge Base (full text, up to 80k chars)
-         │
-         ▼
- Generate Reply (LLaMA 3.3 70B via Groq API)
-   → Returns: reply text + confidence (0-100) + category
-         │
-         ▼
- Apply Threshold Logic:
-   confidence ≥ threshold (80%) → Auto-send via SMTP
-   confidence 40-79% → Hold for human review
-   confidence < 40% → Escalate
-```
-
----
-
-## 📧 Email Connection Methods
+## Email Connection Methods
 
 ### Method 1: OAuth (Recommended — No password stored)
 - Gmail → Connect Gmail button → Google OAuth → XOAUTH2 IMAP/SMTP
@@ -184,9 +200,7 @@ New Email Arrives (via IMAP polling every 60s)
 - Yahoo: Account Security → App Passwords → Generate
 - Any IMAP server: Enter host/user/password directly
 
----
-
-## 💳 Billing Plans
+## Billing Plans
 
 | Plan | Price | Emails/Month | KB Files |
 |---|---|---|---|
@@ -197,15 +211,14 @@ New Email Arrives (via IMAP polling every 60s)
 Both Stripe (card) and PayPal (subscription) auto-renew monthly.
 Monthly email counter resets automatically on the 1st of each month.
 
----
+## Production checklist
 
-## 🛠️ Production Checklist
+- [ ] `PAYPAL_MODE=live` with live credentials
+- [ ] `STRIPE_WEBHOOK_SECRET` configured
+- [ ] Strong random `SECRET_KEY` / `ADMIN_SECRET_KEY` / `ENCRYPTION_KEY`
+- [ ] `FRONTEND_URL` and OAuth redirect URIs set to the real domain
+- [ ] HTTPS (nginx + TLS) and database backups
 
-- [ ] Change `PAYPAL_MODE=sandbox` → `live`
-- [ ] Add real PayPal Live Client ID/Secret
-- [ ] Set `STRIPE_WEBHOOK_SECRET` (from Stripe dashboard)
-- [ ] Set strong `SECRET_KEY` (min 32 chars, random)
-- [ ] Set `FRONTEND_URL` to your real domain
-- [ ] Add OAuth redirect URIs in Google/Microsoft console
-- [ ] Configure HTTPS (nginx SSL)
-- [ ] Set up database backups
+## Author
+
+Built by [Mosab Mohammed Alawad](https://github.com/mosab3482) · [LinkedIn](https://www.linkedin.com/in/mosab3482/)
