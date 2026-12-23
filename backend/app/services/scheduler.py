@@ -318,8 +318,39 @@ def reset_monthly_counters():
         db.close()
 
 
-def start_scheduler() -> BackgroundScheduler:
-    """Start the background polling scheduler."""
+_scheduler_lock = None   # kept open for the life of the process; the OS releases it on exit
+
+
+def acquire_scheduler_lock() -> bool:
+    """
+    Uvicorn runs several worker processes, and each would otherwise start its own
+    scheduler, polling every inbox once per worker and risking duplicate replies.
+    The first worker to take this file lock runs the background jobs; the rest skip them.
+    """
+    global _scheduler_lock
+    if _scheduler_lock is not None:
+        return True
+    try:
+        import fcntl
+    except ImportError:          # Windows development server: a single process
+        return True
+    import os
+    import tempfile
+    handle = open(os.path.join(tempfile.gettempdir(), "royaa-scheduler.lock"), "w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return False
+    _scheduler_lock = handle
+    return True
+
+
+def start_scheduler() -> BackgroundScheduler | None:
+    """Start the background jobs, in one worker process only (see acquire_scheduler_lock)."""
+    if not acquire_scheduler_lock():
+        logger.info("Background jobs already run in another worker; skipping here")
+        return None
     scheduler = BackgroundScheduler()
 
     # ── Email polling (every POLL_INTERVAL seconds) ──────────────────────────

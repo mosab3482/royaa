@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.database import engine
@@ -17,6 +17,7 @@ from app.oauth.router import router as oauth_router
 from app.whatsapp.router import router as whatsapp_router
 from app.routers.account import router as account_router
 from app.config import settings
+from app.auth.middleware import get_current_admin
 import logging
 
 logging.basicConfig(
@@ -129,9 +130,11 @@ def health():
 
 
 @app.post("/api/admin/scheduler/restart")
-def restart_scheduler():
+def restart_scheduler(admin=Depends(get_current_admin)):
     global scheduler_instance
     if scheduler_instance and scheduler_instance.running:
         scheduler_instance.shutdown()
     scheduler_instance = start_scheduler()
+    if not scheduler_instance:
+        return {"message": "Background jobs run in another worker process; nothing to restart here"}
     return {"message": "Scheduler restarted"}
