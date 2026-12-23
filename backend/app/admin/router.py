@@ -476,8 +476,12 @@ class CreateAdminRequest(BaseModel):
 
 @router.post("/create-first-admin", status_code=201)
 def create_first_admin(req: CreateAdminRequest, db: Session = Depends(get_db)):
-    from app.config import settings
-    if req.secret != settings.ADMIN_SECRET_KEY:
+    import hmac
+    from app.config import settings, is_weak_secret
+    if is_weak_secret(settings.ADMIN_SECRET_KEY):
+        raise HTTPException(status_code=403,
+                            detail="Admin creation is disabled until ADMIN_SECRET_KEY is set to a long random value")
+    if not hmac.compare_digest(req.secret.encode(), settings.ADMIN_SECRET_KEY.encode()):
         raise HTTPException(status_code=403, detail="Invalid secret")
 
     if db.query(Admin).filter(Admin.email == req.email).first():

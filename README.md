@@ -181,6 +181,8 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"                    
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # ENCRYPTION_KEY
 ```
 
+The API refuses to start while any of these is still a placeholder: the container exits and its log (`docker compose logs api`) names the setting to fix. For a throwaway local run, `ENVIRONMENT=development` turns this into a warning.
+
 Create the first admin account, then sign in at `/admin`:
 
 ```bash
@@ -197,7 +199,7 @@ cd backend
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp ../.env.example .env                                # settings are read from backend/.env
-# For a quick local run without Postgres, set: DATABASE_URL=sqlite:///./royaa.db
+# For a quick local run, set ENVIRONMENT=development and DATABASE_URL=sqlite:///./royaa.db
 uvicorn app.main:app --reload
 
 # Frontend (http://localhost:5173; /api is proxied to port 8000)
@@ -212,7 +214,7 @@ Every setting is documented in [`.env.example`](.env.example). System SMTP and A
 
 | Group | Variables | Notes |
 |---|---|---|
-| Core | `DATABASE_URL`, `POSTGRES_PASSWORD`, `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `FRONTEND_URL`, `POLL_INTERVAL` | Use long random secrets; `ENCRYPTION_KEY` must stay the same across restarts |
+| Core | `ENVIRONMENT`, `DATABASE_URL`, `POSTGRES_PASSWORD`, `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `FRONTEND_URL`, `POLL_INTERVAL` | `ENVIRONMENT=production` (default) requires real secrets; `ENCRYPTION_KEY` must stay the same across restarts |
 | AI | `GROQ_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY` | Optional here: keys saved in **Admin → AI providers** win |
 | Stripe | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `STRIPE_PRICE_*_YEARLY` | Use `price_…` IDs; yearly prices are optional |
 | PayPal | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_PLAN_*` | Without `PAYPAL_WEBHOOK_ID`, webhooks are ignored |
@@ -235,7 +237,7 @@ Signed in as an admin, `GET /api/oauth/debug` shows the exact redirect URIs the 
 
 ## Going live
 
-- [ ] Replace every `change_me` value: `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `POSTGRES_PASSWORD`.
+- [ ] Set real values for `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY` and `POSTGRES_PASSWORD`, and keep `ENVIRONMENT=production`, which refuses to start on placeholder secrets.
 - [ ] Serve over HTTPS: `docker-compose.production.yml` and `nginx.production.conf` expect Let's Encrypt certificates in `/etc/letsencrypt`.
 - [ ] Create Stripe prices ($9, $24 and $59 monthly, and the yearly ones if offered), add the webhook and enable the Customer Portal.
 - [ ] Switch PayPal to `PAYPAL_MODE=live` with live plans and a webhook ID.
@@ -252,11 +254,12 @@ pip install -r requirements.txt pytest httpx
 pytest -q
 ```
 
-The tests cover language detection, credential encryption and WhatsApp webhook verification. On every push and pull request, [GitHub Actions](.github/workflows/ci.yml) runs them and builds the frontend.
+The tests cover language detection, credential encryption, WhatsApp webhook verification and the production secret checks. On every push and pull request, [GitHub Actions](.github/workflows/ci.yml) runs them and builds the frontend.
 
 ## Security and privacy
 
 - Passwords hashed with **bcrypt**; JWTs for companies and admins with separate secrets.
+- In production the API **refuses to start** with placeholder or short secrets, and the first admin can't be created while `ADMIN_SECRET_KEY` is weak.
 - Mailbox passwords, OAuth refresh tokens, Meta tokens and AI keys encrypted at rest with **Fernet**.
 - OAuth `state` is signed and bound to the provider; webhooks are verified (Stripe signatures, PayPal webhook ID, Meta `X-Hub-Signature-256` when `META_APP_SECRET` is set, constant-time verify token).
 - OAuth diagnostics and scheduler controls are admin-only; knowledge-base debugging and connection tests require a signed-in user.

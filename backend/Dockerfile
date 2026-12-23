@@ -22,13 +22,9 @@ ENV PYTHONPATH=/app \
 
 EXPOSE 8000
 
-# ── Uvicorn with multiple workers for better concurrency ──────────────────────
+# ── Preflight, then Uvicorn with multiple workers ─────────────────────────────
+# The preflight exits with a clear message when a secret is still a placeholder
+# (see app/preflight.py), instead of starting workers that fail one by one.
 # workers = (2 × CPU cores) + 1  →  use 3 for a typical 1-2 vCPU VPS
 # --no-access-log reduces I/O overhead in production
-CMD ["uvicorn", "app.main:app", \
-     "--host", "0.0.0.0", \
-     "--port", "8000", \
-     "--workers", "3", \
-     "--loop", "uvloop", \
-     "--http", "httptools", \
-     "--no-access-log"]
+CMD ["sh", "-c", "python -m app.preflight && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 3 --loop uvloop --http httptools --no-access-log"]

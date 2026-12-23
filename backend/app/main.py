@@ -16,7 +16,7 @@ from app.routers.ai_test import router as ai_router
 from app.oauth.router import router as oauth_router
 from app.whatsapp.router import router as whatsapp_router
 from app.routers.account import router as account_router
-from app.config import settings
+from app.config import settings, enforce_secure_settings
 from app.auth.middleware import get_current_admin
 import logging
 
@@ -75,6 +75,7 @@ def _add_missing_columns():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global scheduler_instance
+    enforce_secure_settings(settings)   # raises in production while a secret is a placeholder
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
     logger.info("✅ Database tables created/verified.")

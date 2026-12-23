@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     # Polling interval in seconds
     POLL_INTERVAL: int = 60
 
+    # "production" (the default) refuses to start while a secret below is a placeholder.
+    # Set "development" or "test" to only log warnings on a local machine.
+    ENVIRONMENT: str = "production"
+
     # JWT secrets
     SECRET_KEY: str = "changeme-company-secret-key-min-32-chars"
     ADMIN_SECRET_KEY: str = "changeme-admin-secret-key-min-32-chars"
@@ -112,13 +116,58 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
-def warn_on_default_secrets(cfg: "Settings") -> None:
-    """Log a loud warning when insecure development defaults are still in use."""
+MIN_SECRET_LENGTH = 32
+NON_PRODUCTION = ("development", "dev", "local", "test")
+GENERATE_HINT = (
+    'python -c "import secrets; print(secrets.token_urlsafe(48))" for SECRET_KEY and ADMIN_SECRET_KEY, '
+    'python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())" for ENCRYPTION_KEY'
+)
+
+
+def is_weak_secret(value: str) -> bool:
+    """A secret is weak when it is short or still a placeholder such as "changeme" or "change_me_..."."""
+    value = (value or "").strip()
+    normalized = value.lower().replace("_", "").replace("-", "")
+    return len(value) < MIN_SECRET_LENGTH or "changeme" in normalized
+
+
+def secret_problems(cfg: "Settings") -> list[str]:
+    """Every reason the configured secrets are unsafe to run with, one sentence each."""
+    problems = []
     for name in ("SECRET_KEY", "ADMIN_SECRET_KEY"):
-        if getattr(cfg, name).startswith("changeme"):
-            logger.warning("%s is still the built-in development default - set a strong random value before deploying.", name)
+        if is_weak_secret(getattr(cfg, name)):
+            problems.append(f"{name} is a placeholder or shorter than {MIN_SECRET_LENGTH} characters")
     if not cfg.ENCRYPTION_KEY:
-        logger.warning("ENCRYPTION_KEY is empty - stored mailbox credentials cannot be decrypted across restarts.")
+        problems.append("ENCRYPTION_KEY is empty")
+    else:
+        from cryptography.fernet import Fernet
+        try:
+            Fernet(cfg.ENCRYPTION_KEY.encode())
+        except Exception:
+            problems.append("ENCRYPTION_KEY is not a valid Fernet key")
+    return problems
 
 
-warn_on_default_secrets(settings)
+def is_production(cfg: "Settings") -> bool:
+    return cfg.ENVIRONMENT.strip().lower() not in NON_PRODUCTION
+
+
+def enforce_secure_settings(cfg: "Settings") -> None:
+    """
+    Refuse to run in production with placeholder or weak secrets: anyone who knows the
+    default could forge sign-in tokens or create an admin account. Outside production,
+    log the same problems as warnings so local development keeps working.
+    """
+    if cfg.SECRET_KEY and cfg.SECRET_KEY == cfg.ADMIN_SECRET_KEY:
+        logger.warning("SECRET_KEY and ADMIN_SECRET_KEY are identical; use two different random values.")
+    problems = secret_problems(cfg)
+    if not problems:
+        return
+    if is_production(cfg):
+        raise RuntimeError(
+            "Refusing to start with unsafe secrets: " + "; ".join(problems) + ". "
+            f"Generate new values with {GENERATE_HINT}. "
+            "For local development only, set ENVIRONMENT=development."
+        )
+    for problem in problems:
+        logger.warning("%s. Allowed only because ENVIRONMENT=%s; never deploy like this.", problem, cfg.ENVIRONMENT)
