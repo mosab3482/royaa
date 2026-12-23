@@ -62,7 +62,7 @@ export default function ReviewPanel({ kind = 'email', id, onClose, onRefresh, sh
   }
 
   async function discard() {
-    if (!confirm(isWa ? 'Delete this WhatsApp message?' : 'Delete this email? This action cannot be undone.')) return;
+    if (!confirm(isWa ? 'Delete this message?' : 'Delete this email? This action cannot be undone.')) return;
     try {
       await api(base + id, { method: 'DELETE' });
       showToast(isWa ? 'Message deleted.' : 'Email deleted.', 'success');
@@ -70,10 +70,10 @@ export default function ReviewPanel({ kind = 'email', id, onClose, onRefresh, sh
     } catch (e) { showToast('Delete failed: ' + e.message, 'error'); }
   }
 
-  const name = item ? (isWa ? '+' + item.from_number : senderName(item.sender)) : '';
+  const name = item ? (isWa ? ((item.channel || 'whatsapp') === 'whatsapp' ? '+' + item.from_number : `${({ messenger: 'Messenger', instagram: 'Instagram' })[item.channel]} customer ·${String(item.from_number).slice(-4)}`) : senderName(item.sender)) : '';
   const ignored = item?.status === 'ignored';
-  const conf = item?.confidence ?? 0;
-  const level = conf >= 80 ? 'High' : conf >= 60 ? 'Medium' : 'Low';
+  const chan = { whatsapp: ['whatsapp', 'WhatsApp'], messenger: ['messenger', 'Messenger'], instagram: ['instagram', 'Instagram'] }[item?.channel || 'whatsapp'];
+  const waiting = ['pending_review', 'escalated', 'failed'].includes(item?.status);
   const received = toDate(item?.received_at);
   const rtl = lang === 'ar';
 
@@ -82,7 +82,7 @@ export default function ReviewPanel({ kind = 'email', id, onClose, onRefresh, sh
       <aside className="review-panel" onClick={e => e.stopPropagation()}>
         <header>
           <div>
-            <span className="kicker">{isWa ? 'REVIEW WHATSAPP MESSAGE' : 'REVIEW MESSAGE'}</span>
+            <span className="kicker">{isWa ? `REVIEW ${chan[1].toUpperCase()} MESSAGE` : 'REVIEW MESSAGE'}</span>
             <h2>{name || 'Loading…'}</h2>
           </div>
           <button onClick={onClose} aria-label="Close"><Icon name="x" /></button>
@@ -92,8 +92,8 @@ export default function ReviewPanel({ kind = 'email', id, onClose, onRefresh, sh
           <>
             <div className="review-scroll">
               <div className="message-meta">
-                <span className="sender-avatar a0">{isWa ? <Icon name="whatsapp" size={15} /> : initials(name)}</span>
-                <p><b>{name}</b><small>{isWa ? 'WhatsApp Business' : item.sender}</small></p>
+                <span className="sender-avatar a0">{isWa ? <Icon name={chan[0]} size={15} /> : initials(name)}</span>
+                <p><b>{name}</b><small>{isWa ? chan[1] : item.sender}</small></p>
                 <time>{received ? received.toLocaleString() : '—'}</time>
               </div>
               {!isWa && <h3>{item.subject || '(no subject)'}</h3>}
@@ -110,11 +110,12 @@ export default function ReviewPanel({ kind = 'email', id, onClose, onRefresh, sh
                 <div className="ignored-note"><Icon name="check" /> Automated sender, no reply needed.</div>
               ) : (
                 <>
-                  <div className="ai-confidence">
-                    <div><span><Icon name="spark" size={16} /> AI confidence</span><b>{conf}% · {level}</b></div>
-                    <div><i style={{ width: `${conf}%` }} /></div>
-                    <small>{conf >= 80 ? 'Royaa found strong supporting information in your knowledge base.' : 'Lower confidence — please review the draft before sending.'}</small>
-                  </div>
+                  {waiting && (
+                    <div className="review-note">
+                      <Icon name="alert" size={16} />
+                      <p><b>Royaa waited for you on this one</b><small>{item.review_reason ? item.review_reason + '.' : 'Check the draft below, then send it.'}</small></p>
+                    </div>
+                  )}
                   <div className="reply-head">
                     <div>
                       <span className="kicker">AI-GENERATED REPLY</span>

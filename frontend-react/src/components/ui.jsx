@@ -19,6 +19,9 @@ const PATHS = {
   upload: <><path d="M12 16V3M7 8l5-5 5 5" /><path d="M4 15v5h16v-5" /></>,
   whatsapp: <><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.4-4A8 8 0 1 1 20 11.5Z" /><path d="M9 8.5c.5 3 2 4.5 5 5" /></>,
   x: <path d="m6 6 12 12M18 6 6 18" />,
+  instagram: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5v.01" /></>,
+  messenger: <><path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.7c.9.3 1.8.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3Z" /><path d="m7.5 13.5 3-3 2.5 2 3.5-3" /></>,
+  copy: <><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
   // additions in the same stroke style, for actions the prototype doesn't show
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.01" /></>,
   trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
@@ -73,11 +76,6 @@ const STATUS = {
 export function Status({ code, children }) {
   const [cls, label] = STATUS[code] || ['pending', code];
   return <span className={`status ${cls}`}><span />{children || label}</span>;
-}
-
-export function Confidence({ n = 0 }) {
-  const level = n >= 80 ? 'high' : n >= 60 ? 'medium' : 'low';
-  return <span className={`confidence ${level}`}><b>{n}%</b><small>{n >= 80 ? 'High' : n >= 60 ? 'Medium' : 'Low'}</small></span>;
 }
 
 export function Field({ label, hint, children }) {

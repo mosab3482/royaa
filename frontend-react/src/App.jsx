@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
+import AccountBanner from './components/AccountBanner';
 import { Icon, Loader } from './components/ui';
 import { NAV, initials } from './lib/shared';
 import { getToken, getCompany, api, logout } from './api';
@@ -24,6 +25,7 @@ export default function App() {
   if (window.location.pathname.startsWith('/admin')) {
     return <Suspense fallback={<PageLoader />}><Admin /></Suspense>;
   }
+
   return <MainApp />;
 }
 
@@ -36,6 +38,11 @@ function MainApp() {
   const [needsOnboard,  setNeedsOnboard]  = useState(false);
   const [company,       setCompany]       = useState(null);
   const [menuOpen,      setMenuOpen]      = useState(false);
+  const [summary,       setSummary]       = useState(null);
+
+  const loadSummary = useCallback(() => {
+    api('/account/summary').then(setSummary).catch(() => {});
+  }, []);
 
   const showToast = useCallback((msg, type = 'success') => {
     setToast({ msg, type, key: Date.now() });
@@ -48,13 +55,15 @@ function MainApp() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // Social sign-in returns the session in the URL fragment (never sent to servers or logs)
+    const frag = new URLSearchParams(window.location.hash.slice(1));
 
     // ── Handle Google/Microsoft social login redirect ──
-    const socialToken = params.get('social_token');
+    const socialToken = frag.get('social_token');
     if (socialToken) {
-      const socialEmail = params.get('social_email') || '';
-      const socialName  = params.get('social_name')  || '';
-      const needOnboard = params.get('onboarding') === '1';
+      const socialEmail = frag.get('social_email') || '';
+      const socialName  = frag.get('social_name')  || '';
+      const needOnboard = frag.get('onboarding') === '1';
       const co = { name: socialName, email: socialEmail, onboarding_complete: !needOnboard };
       localStorage.setItem('token', socialToken);
       localStorage.setItem('company', JSON.stringify(co));
@@ -81,42 +90,63 @@ function MainApp() {
 
   function startNotifications() {
     loadNotifications();
+    loadSummary();
     const iv = setInterval(loadNotifications, 30000);
-    return () => clearInterval(iv);
+    const iv2 = setInterval(loadSummary, 120000);
+    return () => { clearInterval(iv); clearInterval(iv2); };
   }
+
+  // Refresh plan/usage/connection status whenever the user moves between pages
+  useEffect(() => { if (authed && !needsOnboard) loadSummary(); }, [page]);
 
   function handleRedirects(params) {
     params = params || new URLSearchParams(window.location.search);
     const payment = params.get('payment');
     const oauth   = params.get('oauth');
+    const target  = params.get('page');   // deep links from Royaa's emails, e.g. /?page=billing
+    if (target && NAV.some(n => n[0] === target)) {
+      history.replaceState(null, '', '/');
+      setPage(target);
+    }
 
     if (payment) {
       history.replaceState(null, '', '/');
+      // Open Billing only after the payment is recorded, so it shows the new plan
+      const done = () => { loadSummary(); setPage('billing'); };
       if (payment === 'stripe_success') {
-        const sessionId = params.get('session_id');
-        const plan = params.get('plan');
-        api('/billing/confirm-stripe-payment', { method:'POST', body: JSON.stringify({ session_id: sessionId, plan }) })
+        api('/billing/confirm-stripe-payment', { method:'POST', body: JSON.stringify({ session_id: params.get('session_id') }) })
           .then(d => showToast(d.message || 'Payment confirmed!', 'success'))
-          .catch(e => showToast('Confirmation failed: ' + e.message, 'error'));
-        setPage('billing');
+          .catch(e => showToast('We couldn’t confirm the payment yet: ' + e.message, 'error'))
+          .finally(done);
       } else if (payment === 'paypal_success') {
-        const orderId = params.get('token');
-        const plan    = params.get('plan');
-        api('/billing/capture-paypal-order', { method:'POST', body: JSON.stringify({ order_id: orderId, plan }) })
+        api('/billing/capture-paypal-order', { method:'POST', body: JSON.stringify({ order_id: params.get('token'), plan: params.get('plan') }) })
           .then(d => showToast(d.message, 'success'))
-          .catch(e => showToast('PayPal failed: ' + e.message, 'error'));
-        setPage('billing');
+          .catch(e => showToast('PayPal payment not completed: ' + e.message, 'error'))
+          .finally(done);
+      } else if (payment === 'paypal_sub_success') {
+        api('/billing/activate-paypal-subscription', { method:'POST', body: JSON.stringify({ subscription_id: params.get('subscription_id'), plan: params.get('plan') }) })
+          .then(d => showToast(d.message, 'success'))
+          .catch(e => showToast('PayPal subscription not active yet: ' + e.message, 'error'))
+          .finally(done);
       } else if (payment === 'cancelled') {
-        showToast('Payment was cancelled.', 'error');
+        showToast('Checkout was cancelled. Nothing was charged.', 'error');
+        setPage('billing');
       }
     }
     if (oauth) {
       history.replaceState(null, '', '/');
       if (oauth === 'success') {
-        showToast(`${params.get('provider')} connected! Email: ${params.get('email')}`, 'success');
-        setPage('settings');
+        showToast(`${params.get('provider')} connected: ${params.get('email')}. Royaa will start replying within a minute.`, 'success');
+        loadSummary();
+        setPage('dashboard');
       } else {
-        showToast('OAuth failed: ' + (params.get('reason') || 'unknown'), 'error');
+        const why = {
+          account_exists: 'An account with this email already exists. Sign in with your password, then connect Google or Microsoft in Settings.',
+          no_refresh_token: 'The provider didn’t grant offline access. Please try connecting again and approve all permissions.',
+          invalid_state: 'That sign-in link expired. Please try again.',
+          access_denied: 'Permission was not granted, so nothing was connected.',
+        }[params.get('reason')] || 'Sign-in failed (' + (params.get('reason') || 'unknown') + '). Please try again.';
+        showToast(why, 'error');
       }
     }
   }
@@ -169,7 +199,8 @@ function MainApp() {
     </Suspense>
   );
 
-  const pageProps = { showToast, onNav: nav, company };
+  const pageProps = { showToast, onNav: nav, company, summary, onSummary: loadSummary };
+  const live = summary?.live;
   const title = NAV.find(n => n[0] === page)?.[2] || 'Dashboard';
 
   return (
@@ -183,14 +214,18 @@ function MainApp() {
             <h2>{title}</h2>
           </div>
           <div className="top-actions">
-            <span className="active-dot" />
-            <small>AI is active</small>
+            <button className={`live-pill ${live ? 'on' : 'off'}`} onClick={() => nav(live ? 'inbox' : 'settings')}
+              title={live ? 'Royaa is replying on your connected channels' : 'Connect a channel so Royaa can start replying'}>
+              <span className="active-dot" />{summary ? (live ? 'Live' : 'Not connected') : '…'}
+            </button>
             <button onClick={() => nav('notifications')} aria-label="Notifications">
               <Icon name="bell" />{unread > 0 && <i />}
             </button>
             <span className="avatar">{initials(company?.name || 'Royaa')}</span>
           </div>
         </header>
+
+        <AccountBanner summary={summary} page={page} onNav={nav} />
 
         <Suspense fallback={<Loader />}>
           {page === 'dashboard'     && <Dashboard     key="dashboard"     {...pageProps} />}

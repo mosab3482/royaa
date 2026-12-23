@@ -68,6 +68,8 @@ def get_settings(company: Company = Depends(get_current_company)):
             "smtp_user":        company.smtp_user,
             "email_connected":  company.email_connected,
             "oauth_provider":   company.oauth_provider,
+            "status":           company.email_status,
+            "last_error":       company.email_last_error,
         },
         "ai_config": {
             "ai_instructions":      company.ai_instructions,
@@ -95,6 +97,33 @@ def update_profile(
     return {"message": "Profile updated", "name": company.name}
 
 
+def _imap_check(host: str, user: str, password: str) -> str | None:
+    """Try a real IMAP login. Returns None on success or a plain-language reason."""
+    import socket
+    try:
+        conn = imaplib.IMAP4_SSL(host, 993, timeout=15)
+        conn.login(user, password)
+        conn.logout()
+        return None
+    except imaplib.IMAP4.error as e:
+        msg = str(e)
+        low = msg.lower()
+        if "application-specific password" in low or "app password" in low:
+            return "Gmail needs an app password: turn on 2-Step Verification, then create one at myaccount.google.com/apppasswords."
+        if "basicauthblocked" in low or ("office365" in host or "outlook" in host):
+            return "Microsoft no longer accepts passwords for Outlook mail. Use “Connect with Microsoft” instead."
+        if "imap" in low and ("disabled" in low or "not enabled" in low):
+            return "IMAP is turned off for this mailbox. Turn it on in your email settings and try again."
+        return "The email address or app password was rejected. Use an app password, not your normal password."
+    except socket.gaierror:
+        return f"Can't find the mail server “{host}”. Check the IMAP host."
+    except (socket.timeout, TimeoutError):
+        return "The mail server didn't answer. Check the IMAP host, or try again in a minute."
+    except Exception as e:
+        logger.info(f"IMAP check failed for {user}@{host}: {e}")
+        return "Couldn't connect to the mail server. Check the IMAP host."
+
+
 @router.put("/email-connection")
 def update_email_connection(
     req: EmailConnectionUpdate,
@@ -114,26 +143,30 @@ def update_email_connection(
     if req.smtp_password is not None:
         company.smtp_password_encrypted = encrypt(req.smtp_password)
 
+    # A typed password replaces any Google/Microsoft sign-in; prove it works before saving.
+    if req.imap_password:
+        reason = _imap_check(company.imap_host or "", company.imap_user or "", req.imap_password)
+        if reason:
+            db.rollback()
+            raise HTTPException(status_code=400, detail=reason)
+        company.oauth_provider = None
+
     # Auto-mark connected if all IMAP fields are present
     if company.imap_host and company.imap_user and company.imap_password_encrypted:
         company.email_connected = True
+        company.email_status, company.email_last_error = "ok", None
 
     db.commit()
-    return {"message": "Email connection settings saved"}
+    return {"message": "Email connected. Royaa will start reading new messages within a minute."}
 
 
 @router.post("/test-connection")
-def test_connection(req: TestConnectionRequest):
-    """Test IMAP connection without saving."""
-    try:
-        mail = imaplib.IMAP4_SSL(req.imap_host, 993)
-        mail.login(req.imap_user, req.imap_password)
-        mail.logout()
-        return {"success": True, "message": "Connection successful! ✅"}
-    except imaplib.IMAP4.error as e:
-        return {"success": False, "message": f"IMAP auth failed: {str(e)}"}
-    except Exception as e:
-        return {"success": False, "message": f"Connection failed: {str(e)}"}
+def test_connection(req: TestConnectionRequest, company: Company = Depends(get_current_company)):
+    """Test IMAP login without saving (signed-in users only, so it can't be used to probe passwords)."""
+    reason = _imap_check(req.imap_host, req.imap_user, req.imap_password)
+    ok = reason is None
+    return {"success": ok, "status": "ok" if ok else "error",
+            "message": "Connection works. Save to start replying." if ok else reason}
 
 
 @router.post("/mark-email-connected")

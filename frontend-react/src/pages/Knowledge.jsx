@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, uploadFile } from '../api';
 import { Icon, Loader } from '../components/ui';
+import TryAI from '../components/TryAI';
 
 const TYPE_CLASS = { pdf: 'f0', xlsx: 'f1', xls: 'f1', docx: 'f2', doc: 'f2', txt: 'f3' };
 
@@ -10,7 +11,7 @@ function fmtSize(bytes = 0) {
   return Math.max(1, Math.round(bytes / 1024)) + ' KB';
 }
 
-export default function Knowledge({ showToast }) {
+export default function Knowledge({ showToast, onNav, onSummary }) {
   const [files, setFiles] = useState(null);
   const [meta, setMeta] = useState({ total_files: 0, total_size_bytes: 0 });
   const [ai, setAi] = useState(null);
@@ -87,6 +88,7 @@ export default function Knowledge({ showToast }) {
             <span><b>{(ai.ai_sees_chars || 0).toLocaleString()}</b> characters visible</span>
             <span><b>{(ai.limit_chars || 80000).toLocaleString()}</b> character limit</span>
           </div>
+          {ai.uses_excerpts && <small className="knowledge-note">Your knowledge base is larger than the current AI model reads at once, so each reply uses the passages most relevant to the customer's message.</small>}
         </section>
       )}
 
@@ -119,6 +121,8 @@ export default function Knowledge({ showToast }) {
           );
         })}
       </section>
+
+      <TryAI onDone={onSummary} onNav={onNav} compact />
 
       {preview && (
         <div className="modal-overlay" onClick={() => setPreview(null)}>

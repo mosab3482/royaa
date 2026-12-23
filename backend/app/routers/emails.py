@@ -85,6 +85,7 @@ def get_email(
         "category": em.category,
         "language": em.language,
         "confidence": em.confidence,
+        "review_reason": em.review_reason,
         "status": em.status,
         "received_at": em.received_at.isoformat(),
         "replies": [
@@ -154,9 +155,16 @@ def regenerate_reply(
         language=target_lang,
         company=company,
         db=db,
+        channel="email",
+        force_language=bool(req.language),
     )
+    if result.get("ai_error"):
+        # Keep the existing draft instead of overwriting it with a holding reply.
+        raise HTTPException(status_code=503, detail="AI service is unavailable right now. Please try again shortly.")
 
     new_reply_body = result.get("reply", "")
+    em.confidence = result.get("confidence", 0)
+    em.review_reason = result.get("review_reason") or None
 
     # Update or create the reply record
     reply = db.query(Reply).filter(Reply.email_id == em.id).first()
@@ -180,6 +188,7 @@ def regenerate_reply(
         "reply_body": new_reply_body,
         "language": target_lang,
         "confidence": result.get("confidence", 0),
+        "review_reason": result.get("review_reason"),
     }
 
 

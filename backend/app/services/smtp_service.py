@@ -235,15 +235,3 @@ def send_reply(
     except Exception as e:
         logger.error(f"SMTP error sending to {to_email}: {e}")
         return False
-
-
-def send_system_email(
-    to_email: str,
-    subject: str,
-    body: str,
-    smtp_host: str,
-    smtp_user: str,
-    smtp_password: str,
-) -> bool:
-    """Send system notification email (trial warnings, reports)."""
-    return send_reply(to_email, subject, body, smtp_host, smtp_user, smtp_password)

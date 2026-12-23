@@ -1,39 +1,41 @@
 // src/pages/Landing.jsx — Royaa public landing page (Royaa redesign)
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AuthPage from './AuthModal';
 import { Icon, Logo } from '../components/ui';
+import { PLANS } from '../lib/plans';
 
 const FEATURES = [
-  ['spark', 'AI Auto-Reply', 'Drafts accurate replies from your business knowledge in seconds.'],
-  ['whatsapp', 'WhatsApp AI Auto-Reply', 'Bring the same intelligence to your most active channel.'],
-  ['book', 'Trilingual Support', 'Native Arabic, English and French—with thoughtful RTL support.'],
-  ['inbox', 'Smart Classification', 'Sort support, complaints, sales, inquiries and spam automatically.'],
-  ['file', 'Knowledge Base', 'Upload your own policies, catalogues and FAQs. Royaa learns the details.'],
-  ['settings', 'Enterprise Security', 'Strong encryption and human review controls keep you in charge.'],
+  ['messenger', 'Every channel, one inbox', 'Email, WhatsApp, Facebook Messenger and Instagram Direct messages get an AI reply in the same place.'],
+  ['file', 'Answers from your own documents', 'Upload price lists, policies and FAQs (PDF, Word, Excel or text). Replies use your facts, not guesses.'],
+  ['globe', 'Arabic, English and French', 'Royaa detects the customer’s language and answers in it, with proper right-to-left Arabic.'],
+  ['spark', 'You decide what sends itself', 'Send every reply automatically, only the routine ones, or approve each one first.'],
+  ['alert', 'It tells you why it waited', 'Complaints, refund requests and questions your documents don’t cover come to you with a one-line reason.'],
+  ['lock', 'Your credentials stay encrypted', 'Email passwords and channel tokens are stored encrypted, and you can disconnect any channel in one click.'],
 ];
 
 const STEPS = [
-  ['01', 'Connect your inbox', 'Securely connect Gmail, Outlook, Zoho, Yahoo or your company email.'],
-  ['02', 'Train with your documents', 'Upload your policies, product details and FAQs so every answer is yours.'],
-  ['03', 'Watch it work', 'Royaa replies instantly or queues messages for review based on AI confidence.'],
-];
-
-const PLANS = [
-  ['Free', '$0', 'forever', '50 emails / month', '1 knowledge file', 'Email support'],
-  ['Starter', '$19', '/ month', '300 emails / month', '5 knowledge files', 'WhatsApp included'],
-  ['Growth', '$49', '/ month', '2,000 emails / month', 'Unlimited files', 'Custom AI instructions'],
-  ['Business', '$99', '/ month', 'Unlimited emails', 'Multi-user & API access', 'Dedicated support & SLA'],
+  ['01', 'Connect your channels', 'Gmail and Outlook connect in one click. Yahoo, Zoho and company mailboxes work too, plus WhatsApp, Messenger and Instagram.'],
+  ['02', 'Upload what you know', 'Add your policies, products and FAQs so every answer is about your business.'],
+  ['03', 'Pick how much to automate', 'Routine questions get answered for you. Anything sensitive waits in your inbox.'],
 ];
 
 const FAQS = [
-  ['Will my customers know the reply is AI-generated?', 'No. Royaa writes in a natural, human tone using your company voice and knowledge base. Customers experience it as a professional staff member.'],
-  ['Does Royaa support Arabic and right-to-left text?', 'Yes. Royaa understands and writes natural Arabic, and every message and reply editor is fully optimised for right-to-left content. It auto-detects Arabic, English or French and replies in the same language.'],
-  ['What happens when the AI is unsure?', 'You set a confidence threshold. Below it, the message lands in your inbox for manual review — you always stay in control.'],
-  ['Can I edit replies before sending?', 'Absolutely. Every AI draft appears in your inbox. You can edit, regenerate in a different language, escalate, or delete before sending.'],
-  ['Which email providers are supported?', 'Gmail, Outlook, Yahoo, Zoho, and any custom IMAP/SMTP server — including corporate hosting like cPanel and DirectAdmin.'],
-  ['Is the Free plan free forever?', 'Yes — the Free plan is $0 forever with no credit card required. You get 50 emails a month to try Royaa risk-free.'],
-  ['Which plans include WhatsApp?', 'Starter ($19/mo), Growth ($49/mo) and Business ($99/mo). The Free plan covers email only.'],
-  ['How does WhatsApp auto-reply work?', 'Connect your WhatsApp Business number via the Meta Cloud API. Royaa receives incoming messages, classifies them, generates an AI reply and sends it back — in under 30 seconds, 24/7.'],
+  ['What happens when the free trial ends?', 'Your account moves to the Free plan automatically: 50 AI messages a month on email. Nothing is charged, because we never ask for a card during the trial. Choose a paid plan only if you want more.'],
+  ['Can I cancel any time?', 'Yes, from Billing, in two clicks. Your plan stays active until the end of the period you paid for, then moves to Free. Your settings, files and history are kept, and card plans can be resumed before they end.'],
+  ['Which channels does Royaa answer?', 'Email on every plan. WhatsApp from Starter. Facebook Messenger and Instagram Direct on Pro and Business; Instagram needs a professional account linked to your Facebook Page.'],
+  ['How do Gmail and Outlook connect?', 'Click “Continue with Google” or “Continue with Microsoft” and approve access on their own sign-in page. Royaa never sees your password, and you can disconnect at any time. Other providers connect with an app password.'],
+  ['Does Royaa support Arabic and right-to-left text?', 'Yes. It writes natural Arabic, the editors handle right-to-left text, and it replies in the language the customer wrote in: Arabic, English or French.'],
+  ['What happens when the AI isn’t sure?', 'The message waits in your inbox with the draft and a short reason, such as “partly covered by your documents” or “customer is asking for a refund exception”. Nothing is sent until you approve it.'],
+  ['Is my data used to train AI?', 'No. Your messages and files are used only to write your replies. We don’t sell data or use it for advertising, and Gmail data follows Google’s Limited Use rules. Details are in our Privacy Policy.'],
+  ['What counts as an AI message?', 'Each customer message Royaa writes a reply for, on any channel. When you reach your monthly limit, new messages still arrive in your Royaa inbox and wait for you; nothing is lost.'],
+  ['Can I edit replies before sending?', 'Yes. You can edit any draft, regenerate it in another language, escalate it or delete it.'],
+];
+
+const TRUST = [
+  ['lock', 'Sign in with Google or Microsoft', 'Gmail and Outlook connect through their official sign-in. We never see or store your password.'],
+  ['eye', 'Only used for your replies', 'Messages and files are used to answer your customers. Not sold, not used for ads or AI training.'],
+  ['check', 'You stay in control', 'Choose what sends itself, review the rest, and disconnect any channel in one click.'],
+  ['trash', 'Leave whenever you want', 'Cancel from Billing, or delete your account and data yourself from Settings.'],
 ];
 
 function Slider({ label, value, min, max, prefix = '', onChange }) {
@@ -51,9 +53,14 @@ function Slider({ label, value, min, max, prefix = '', onChange }) {
 
 export default function Landing() {
   const [auth, setAuth] = useState(null);           // null | 'register' | 'login'
-  const [emails, setEmails] = useState(120);
+  const [emails, setEmails] = useState(40);
   const [minutes, setMinutes] = useState(8);
   const [salary, setSalary] = useState(1200);
+  const [yearly, setYearly] = useState(false);
+  const [yearlyOk, setYearlyOk] = useState(false);
+  useEffect(() => {
+    fetch('/api/billing/plans').then(r => r.json()).then(d => setYearlyOk(!!d.yearly_available)).catch(() => {});
+  }, []);
   const hours = Math.round((emails * minutes * 30) / 60);
   const cost = Math.round((salary / 176) * hours);
 
@@ -75,19 +82,19 @@ export default function Landing() {
       <main>
         <section className="hero">
           <div className="hero-copy">
-            <div className="eyebrow"><span><Icon name="spark" size={14} /></span> AI-powered message automation</div>
-            <h1>Your inbox,<br /><em>finally under control.</em></h1>
-            <p>Royaa reads, classifies and replies in Arabic, English and French—in under 30 seconds. Save 80% of your team’s time without losing the human touch.</p>
+            <div className="eyebrow"><span><Icon name="spark" size={14} /></span> Email · WhatsApp · Messenger · Instagram</div>
+            <h1>Answer every customer,<br /><em>even when you’re busy.</em></h1>
+            <p>Royaa replies to your customers in Arabic, English and French using your own price lists and policies. Routine questions get answered for you; anything sensitive waits for your OK.</p>
             <div className="hero-actions">
-              <button className="btn primary xl" onClick={() => open('register')}>Start free trial <Icon name="arrow" size={18} /></button>
+              <button className="btn primary xl" onClick={() => open('register')}>Start your 14-day free trial <Icon name="arrow" size={18} /></button>
               <a className="btn soft xl" href="#how">See how it works</a>
             </div>
-            <small>No credit card required · Set up in minutes</small>
+            <small>No credit card required · Every channel included · Moves to the Free plan when it ends, never charged automatically</small>
           </div>
           <div className="hero-visual" aria-hidden>
             <div className="visual-glow" />
-            <div className="floating-chip chip-a"><span className="mini-icon"><Icon name="clock" size={15} /></span><div><b>28 sec</b><small>average reply</small></div></div>
-            <div className="floating-chip chip-b"><span className="mini-icon green"><Icon name="check" size={15} /></span><div><b>98%</b><small>AI accuracy</small></div></div>
+            <div className="floating-chip chip-a"><span className="mini-icon green"><Icon name="whatsapp" size={15} /></span><div><b>WhatsApp</b><small>replied</small></div></div>
+            <div className="floating-chip chip-b"><span className="mini-icon"><Icon name="instagram" size={15} /></span><div><b>Instagram</b><small>waiting for you</small></div></div>
             <div className="inbox-mock">
               <div className="mock-top"><Logo compact /><div className="mock-search" /><span className="avatar">SA</span></div>
               <div className="mock-body">
@@ -98,7 +105,7 @@ export default function Landing() {
                   ))}
                 </div>
                 <div className="mock-message">
-                  <div className="mock-tag"><Icon name="spark" size={12} /> AI DRAFT · 92% CONFIDENT</div>
+                  <div className="mock-tag"><Icon name="spark" size={12} /> AI DRAFT · READY TO SEND</div>
                   <h3>طلب تغيير عنوان التوصيل</h3>
                   <p dir="rtl">مرحباً، أود تغيير عنوان التوصيل للطلب رقم 2841. هل يمكنكم مساعدتي؟</p>
                   <div className="mock-reply" dir="rtl">مرحباً يوسف، بالتأكيد يمكننا مساعدتك. يرجى إرسال العنوان الجديد وسنقوم بتحديث طلبك فوراً.</div>
@@ -110,32 +117,30 @@ export default function Landing() {
         </section>
 
         <section className="metrics">
-          {[['80%', 'time saved'], ['< 30s', 'response time'], ['98%', 'AI accuracy'], ['3', 'languages']].map(x => <div key={x[1]}><strong>{x[0]}</strong><span>{x[1]}</span></div>)}
+          {[['4', 'channels in one inbox'], ['3', 'languages, auto-detected'], ['24/7', 'replies, nights and weekends'], ['$0', 'to start']].map(x => <div key={x[1]}><strong>{x[0]}</strong><span>{x[1]}</span></div>)}
         </section>
 
         <section className="value-strip">
-          <span>Less monthly overhead</span><i /><span>Instant replies, 24/7</span><i /><span>Encrypted by default</span><i /><span>Accurate to your business</span>
+          <span>Built for Arabic-speaking businesses</span><i /><span>Answers from your documents</span><i /><span>Sensitive messages wait for you</span><i /><span>Free plan, no card needed</span>
         </section>
 
         <section className="section">
           <div className="section-head">
-            <div><span className="kicker">ONE INBOX. EVERY MESSAGE.</span><h2>Support that runs itself.<br />Oversight when it matters.</h2></div>
-            <p>Royaa handles the repetitive work and brings your team in at exactly the right moment.</p>
+            <div><span className="kicker">ONE INBOX. EVERY MESSAGE.</span><h2>The routine questions answered.<br />The tricky ones flagged.</h2></div>
+            <p>“How much?”, “Do you deliver?”, “What are your hours?” get answered from your documents. Complaints and exceptions come to you.</p>
           </div>
           <div className="feature-grid">
             {FEATURES.map(([icon, title, text], i) => (
               <article className={`feature-card f${i}`} key={title}>
                 <span className="feature-icon"><Icon name={icon} /></span>
-                {i === 1 && <b className="new">NEW</b>}
                 <h3>{title}</h3><p>{text}</p>
-                <a href="#how">Learn more <Icon name="arrow" size={14} /></a>
               </article>
             ))}
           </div>
         </section>
 
         <section className="how section" id="how">
-          <div className="how-title"><span className="kicker">THREE SIMPLE STEPS</span><h2>From crowded inbox<br />to calm in minutes.</h2><p>No technical setup, no complicated workflows. Connect, teach, and let Royaa get to work.</p></div>
+          <div className="how-title"><span className="kicker">THREE SIMPLE STEPS</span><h2>Set up in an afternoon,<br />not a quarter.</h2><p>No code and no workflows to build. Connect, upload, choose your mode.</p></div>
           <div className="steps">
             {STEPS.map((s, i) => (
               <div className="step" key={s[0]}><span>{s[0]}</span><div className="step-line" /><h3>{s[1]}</h3><p>{s[2]}</p>{i === 2 && <div className="pulse-check"><Icon name="check" /></div>}</div>
@@ -144,34 +149,59 @@ export default function Landing() {
         </section>
 
         <section className="calculator section">
-          <div><span className="kicker">ROI CALCULATOR</span><h2>See what busywork<br />is really costing you.</h2><p>Adjust the sliders for a clear estimate based on your team.</p></div>
+          <div><span className="kicker">ROI CALCULATOR</span><h2>What do replies<br />cost you today?</h2><p>A rough estimate from your own numbers. Royaa still needs you for the messages it flags.</p></div>
           <div className="calc-card">
             <div className="sliders">
-              <Slider label="Emails per day" value={emails} min={5} max={500} onChange={setEmails} />
+              <Slider label="Customer messages per day" value={emails} min={5} max={500} onChange={setEmails} />
               <Slider label="Minutes per reply" value={minutes} min={1} max={30} onChange={setMinutes} />
               <Slider label="Monthly salary" value={salary} min={200} max={5000} prefix="$" onChange={setSalary} />
             </div>
             <div className="results">
-              <small>YOUR ESTIMATED MONTHLY SAVING</small>
-              <strong>${Math.max(0, cost - 19).toLocaleString()}</strong>
-              <div><span>{hours} hours<small>saved per month</small></span><span>${cost.toLocaleString()}<small>current cost</small></span></div>
-              <p>Royaa subscription <b>$19/mo</b></p>
-              <button className="btn primary" onClick={() => open('register')}>Start free <Icon name="arrow" size={16} /></button>
+              <small>TIME SPENT ON REPLIES, VALUED AT YOUR SALARY</small>
+              <strong>${cost.toLocaleString()}<small> / month</small></strong>
+              <div><span>{hours} hours<small>per month on replies</small></span><span>{(emails * 30).toLocaleString()}<small>messages per month</small></span></div>
+              <p>Royaa for this volume <b>{emails * 30 <= 500 ? '$9' : emails * 30 <= 2500 ? '$24' : '$59'}/mo</b></p>
+              <button className="btn primary" onClick={() => open('register')}>Try it free for 14 days <Icon name="arrow" size={16} /></button>
             </div>
           </div>
         </section>
 
         <section className="pricing section" id="pricing">
-          <div className="center-head"><span className="kicker">SIMPLE PRICING</span><h2>Start free. Scale when you’re ready.</h2><p>Every plan includes the core Royaa experience. No setup fees.</p></div>
+          <div className="center-head"><span className="kicker">SIMPLE PRICING</span><h2>Start free. Pay when it saves you time.</h2><p>Every new account starts with a 14-day free trial of Pro. No setup fees, no contracts.</p>
+            {yearlyOk && (
+              <div className="billing-toggle" role="group" aria-label="Billing period">
+                <button className={!yearly ? 'active' : ''} onClick={() => setYearly(false)}>Monthly</button>
+                <button className={yearly ? 'active' : ''} onClick={() => setYearly(true)}>Yearly <em>2 months free</em></button>
+              </div>
+            )}
+          </div>
           <div className="plans">
-            {PLANS.map((p, i) => (
-              <article className={`plan ${i === 2 ? 'popular' : ''}`} key={p[0]}>
-                {i === 2 && <b>MOST POPULAR</b>}
-                <h3>{p[0]}</h3>
-                <div className="price">{p[1]} <small>{p[2]}</small></div>
-                <ul>{p.slice(3).map(v => <li key={v}><Icon name="check" size={15} />{v}</li>)}</ul>
-                <button className={`btn ${i === 2 ? 'primary' : 'soft'}`} onClick={() => open('register')}>{i === 0 ? 'Start free' : 'Choose plan'}</button>
+            {PLANS.map(p => (
+              <article className={`plan ${p.recommended ? 'popular' : ''}`} key={p.id}>
+                {p.recommended && <b>RECOMMENDED</b>}
+                <h3>{p.name}</h3>
+                <p className="plan-for">{p.for}</p>
+                <div className="price">${yearly && p.monthly ? Math.round(p.yearly / 12) : p.monthly} <small>{p.monthly ? '/ month' : 'forever'}</small></div>
+                {yearly && p.monthly > 0 && <small className="billed-note">${p.yearly} billed yearly</small>}
+                <ul>{p.features.map(v => <li key={v}><Icon name="check" size={15} />{v}</li>)}</ul>
+                <button className={`btn ${p.recommended ? 'primary' : 'soft'}`} onClick={() => open('register')}>{p.monthly ? 'Start with a free trial' : 'Start free'}</button>
               </article>
+            ))}
+          </div>
+          <ul className="risk-list">
+            <li><Icon name="check" size={14} /> 14-day Pro trial, no card</li>
+            <li><Icon name="check" size={14} /> Never charged unless you choose a plan</li>
+            <li><Icon name="check" size={14} /> Cancel any time from Billing</li>
+            <li><Icon name="lock" size={14} /> Secure checkout by Stripe or PayPal</li>
+          </ul>
+          <p className="pricing-note">Prices in US dollars.</p>
+        </section>
+
+        <section className="trust section" id="trust">
+          <div className="center-head"><span className="kicker">YOUR DATA</span><h2>Handled the way you’d want.</h2><p>Royaa reads your customer messages, so here is exactly what we do with them. <a href="/privacy.html" target="_blank" rel="noreferrer">Read the privacy policy</a>.</p></div>
+          <div className="trust-grid">
+            {TRUST.map(([icon, title, text]) => (
+              <article key={title}><span><Icon name={icon} size={18} /></span><h3>{title}</h3><p>{text}</p></article>
             ))}
           </div>
         </section>
@@ -180,7 +210,7 @@ export default function Landing() {
           <div><span className="kicker">COMMON QUESTIONS</span><h2>Everything you<br />might want to know.</h2><p>Can’t find what you need? Email us at <u><a href="mailto:support@royaa.site">support@royaa.site</a></u>.</p></div>
           <div className="accordion">
             {FAQS.map(([q, a], i) => (
-              <details key={q} open={i === 1}><summary>{q}<span>+</span></summary><p>{a}</p></details>
+              <details key={q} open={i === 0}><summary>{q}<span>+</span></summary><p>{a}</p></details>
             ))}
           </div>
         </section>
@@ -188,15 +218,15 @@ export default function Landing() {
         <section className="final-cta">
           <div className="cta-orb" />
           <Logo compact />
-          <h2>Ready for a calmer inbox?</h2>
-          <p>Join businesses answering customers faster, in every language.</p>
-          <button className="btn light xl" onClick={() => open('register')}>Start your free trial <Icon name="arrow" size={18} /></button>
+          <h2>Your customers are writing right now.</h2>
+          <p>Let Royaa answer the routine ones while you handle the rest. Free for 14 days, no card needed.</p>
+          <button className="btn light xl" onClick={() => open('register')}>Start your 14-day free trial <Icon name="arrow" size={18} /></button>
         </section>
       </main>
 
       <footer>
         <Logo />
-        <p>AI-powered customer conversations, built for ambitious businesses.</p>
+        <p>AI replies for email, WhatsApp, Messenger and Instagram, in Arabic, English and French.</p>
         <div>
           <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy Policy</a>
           <a href="/terms.html" target="_blank" rel="noreferrer">Terms of Service</a>

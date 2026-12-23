@@ -47,7 +47,7 @@ class Company(Base):
     plan = Column(String(20), default="trial")   # trial, basic, pro
     trial_ends_at = Column(DateTime, default=lambda: datetime.utcnow() + timedelta(days=14))
     emails_used_this_month = Column(Integer, default=0)
-    emails_limit = Column(Integer, default=100)
+    emails_limit = Column(Integer, default=200)
     is_active = Column(Boolean, default=True)
     onboarding_complete = Column(Boolean, default=False)
 
@@ -69,6 +69,36 @@ class Company(Base):
     whatsapp_token_encrypted  = Column(Text, nullable=True)
     whatsapp_display_number   = Column(String(30), nullable=True)
     whatsapp_connected        = Column(Boolean, default=False)
+    whatsapp_waba_id          = Column(String(100), nullable=True)
+
+    # Facebook Page (Messenger) + linked Instagram professional account
+    meta_page_id              = Column(String(100), nullable=True, index=True)
+    meta_page_name            = Column(String(200), nullable=True)
+    meta_page_token_encrypted = Column(Text, nullable=True)
+    instagram_account_id      = Column(String(100), nullable=True, index=True)
+    instagram_username        = Column(String(100), nullable=True)
+
+    # Subscription lifecycle (who bills, when it renews, whether it will)
+    billing_provider          = Column(String(20), nullable=True)   # stripe, paypal, paypal_once, manual
+    billing_interval          = Column(String(10), nullable=True)   # month, year
+    stripe_customer_id        = Column(String(64), nullable=True, index=True)
+    stripe_subscription_id    = Column(String(64), nullable=True, index=True)
+    paypal_subscription_id    = Column(String(64), nullable=True, index=True)
+    current_period_end        = Column(DateTime, nullable=True)
+    cancel_at_period_end      = Column(Boolean, default=False)
+    canceled_at               = Column(DateTime, nullable=True)
+    cancel_reason             = Column(String(40), nullable=True)
+    cancel_feedback           = Column(Text, nullable=True)
+    payment_failed_at         = Column(DateTime, nullable=True)
+
+    # Inbox connection health, so a broken login is reported instead of failing silently
+    email_status              = Column(String(20), nullable=True)   # ok, error
+    email_last_error          = Column(String(300), nullable=True)
+    email_checked_at          = Column(DateTime, nullable=True)
+
+    # Account activity and the one-off account emails already sent (JSON object of key -> ISO time)
+    last_seen_at              = Column(DateTime, nullable=True)
+    lifecycle_sent            = Column(Text, nullable=True)
 
     # Relationships
     emails = relationship("Email", back_populates="company", cascade="all, delete")
@@ -124,7 +154,8 @@ class Email(Base):
     body = Column(Text, nullable=False)
     language = Column(String(10), default="en")
     category = Column(String(50), default="General Inquiry")
-    confidence = Column(Integer, default=0)     # 0-100
+    confidence = Column(Integer, default=0)     # 0-100, computed by ai_service.score_reply
+    review_reason = Column(String(300), nullable=True)  # why a person should check the reply
     status = Column(String(20), default="pending")
     # pending / auto_replied / pending_review / escalated / sent / failed
     received_at = Column(DateTime, default=datetime.utcnow)
@@ -222,11 +253,13 @@ class WhatsAppMessage(Base):
     id            = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
     company_id    = Column(UUID(as_uuid=False), ForeignKey("companies.id"), nullable=False, index=True)
     wa_message_id = Column(String, index=True)          # Meta message ID (for dedup)
-    from_number   = Column(String(30), nullable=False)  # Customer phone e.g. 966501234567
+    channel       = Column(String(20), default="whatsapp")  # whatsapp / messenger / instagram
+    from_number   = Column(String(64), nullable=False)  # phone (WhatsApp) or sender id (Messenger/Instagram)
     body          = Column(Text, nullable=False)
     language      = Column(String(10), default="en")
     category      = Column(String(50), default="General Inquiry")
     confidence    = Column(Integer, default=0)
+    review_reason = Column(String(300), nullable=True)
     status        = Column(String(20), default="pending")  # same states as Email
     received_at   = Column(DateTime, default=datetime.utcnow)
 

@@ -14,7 +14,7 @@ Decision rationale:
 """
 from apscheduler.schedulers.background import BackgroundScheduler
 from app.services.imap_service import fetch_company_emails
-from app.services.ai_service import generate_reply, classify_email
+from app.services.ai_service import generate_reply, decide_status
 from app.services.smtp_service import send_reply
 from app.utils.language import detect_language
 from app.utils.encryption import decrypt
@@ -48,6 +48,22 @@ def _extract_email_address(sender: str) -> str:
     return m.group(1).strip().lower() if m else sender.strip().lower()
 
 
+def _record_inbox_health(db, company: Company, error: str | None) -> None:
+    """Track whether the inbox login works; tell the owner once when it breaks."""
+    from app.services import system_emails as mail
+    company.email_checked_at = datetime.utcnow()
+    if error:
+        newly_broken = company.email_status != "error"
+        company.email_status, company.email_last_error = "error", error[:300]
+        db.commit()
+        if newly_broken:
+            mail.notify(db, company, None, mail.inbox_error(company, error),
+                        f"Royaa can't reach your inbox: {error}", kind="warning")
+    elif company.email_status != "ok":
+        company.email_status, company.email_last_error = "ok", None
+        db.commit()
+
+
 def process_company_emails(company: Company, db) -> None:
     """Full pipeline for one company: IMAP fetch → classify → AI reply → SMTP send."""
     if not company.imap_password_encrypted or not company.smtp_password_encrypted:
@@ -61,8 +77,8 @@ def process_company_emails(company: Company, db) -> None:
         logger.error(f"[{company.name}] Decryption error: {e}")
         return
 
-    # fetch_company_emails returns (emails_list, new_encrypted_token_or_None)
-    raw_emails, new_encrypted_token = fetch_company_emails(
+    # fetch_company_emails returns (emails, new_encrypted_token_or_None, error_or_None)
+    raw_emails, new_encrypted_token, fetch_error = fetch_company_emails(
         imap_host=company.imap_host,
         imap_user=company.imap_user,
         imap_password=imap_password,
@@ -82,6 +98,10 @@ def process_company_emails(company: Company, db) -> None:
         except Exception:
             pass
         logger.info(f"[{company.name}] Saved refreshed OAuth token to DB")
+
+    _record_inbox_health(db, company, fetch_error)
+    if fetch_error:
+        return
 
     for raw in raw_emails:
         # ── Dedup — never process the same message_id twice ──────────────────
@@ -125,56 +145,50 @@ def process_company_emails(company: Company, db) -> None:
 
         language = detect_language(raw["body"] + " " + raw["subject"])
 
-        # ── AI reply generation with rate-limit handling ──────────────────────
-        try:
-            result = generate_reply(raw["subject"], raw["body"], language, company=company, db=db)
-        except Exception as e:
-            err_str = str(e).lower()
-            if "429" in err_str or "rate_limit" in err_str or "too many requests" in err_str:
-                logger.warning(f"[{company.name}] Groq rate limit hit — saving as pending_review: {e}")
-                result = {
-                    "reply": "Thank you for your email. Our team will get back to you shortly.",
-                    "confidence": 0,
-                    "category": "General Inquiry",
-                }
-                # Save email as pending_review so human can reply manually
-                email_obj = Email(
-                    company_id=company.id,
-                    message_id=raw["message_id"],
-                    sender=sender,
-                    subject=raw["subject"],
-                    body=raw["body"],
-                    language=language,
-                    category="General Inquiry",
-                    confidence=0,
-                    status="pending_review",
-                    received_at=datetime.utcnow(),
-                )
-                db.add(email_obj)
-                company.emails_used_this_month = (company.emails_used_this_month or 0) + 1
-                notif = Notification(
-                    company_id=company.id,
-                    message=f"New email from {sender} needs review (AI rate limit reached)",
-                    type="warning",
-                )
-                db.add(notif)
-                db.commit()
-                continue  # do NOT increment counter for rate-limited skips
-            else:
-                raise  # re-raise non-rate-limit errors
+        # Over the monthly allowance: keep the email in Royaa's inbox for a person, no AI call
+        if (company.emails_used_this_month or 0) >= (company.emails_limit or 0):
+            db.add(Email(
+                company_id=company.id, message_id=raw["message_id"], sender=sender,
+                subject=raw["subject"], body=raw["body"], language=language,
+                category="General Inquiry", confidence=0, status="pending_review",
+                review_reason="Monthly message limit reached. Upgrade to keep auto-replying",
+                received_at=datetime.utcnow(),
+            ))
+            db.commit()
+            continue
+
+        # ── AI reply generation (active provider, then fallback) ──────────────
+        result = generate_reply(raw["subject"], raw["body"], language, company=company, db=db, channel="email")
+        if result.get("ai_error"):
+            # Every provider failed: keep the email for a person and send nothing.
+            reason = "AI rate limit reached" if result.get("rate_limited") else "AI service unavailable"
+            logger.warning(f"[{company.name}] {reason}, saving as pending_review: {result['ai_error']}")
+            db.add(Email(
+                company_id=company.id,
+                message_id=raw["message_id"],
+                sender=sender,
+                subject=raw["subject"],
+                body=raw["body"],
+                language=language,
+                category="General Inquiry",
+                confidence=0,
+                review_reason=reason,
+                status="pending_review",
+                received_at=datetime.utcnow(),
+            ))
+            db.add(Notification(
+                company_id=company.id,
+                message=f"New email from {sender} needs review ({reason})",
+                type="warning",
+            ))
+            db.commit()
+            continue  # not counted against the monthly quota: no AI reply was produced
 
         confidence = result["confidence"]
         category   = result["category"]
         reply_text = result["reply"]
 
-        # Determine status based on confidence threshold
-        threshold = company.auto_send_threshold or 80
-        if confidence >= threshold:
-            email_status = "auto_replied"
-        elif confidence >= 40:
-            email_status = "pending_review"
-        else:
-            email_status = "escalated"
+        email_status = decide_status(confidence, company.auto_send_threshold)
 
         # Save email record
         email_obj = Email(
@@ -186,6 +200,7 @@ def process_company_emails(company: Company, db) -> None:
             language=language,
             category=category,
             confidence=confidence,
+            review_reason=result.get("review_reason") or None,
             status=email_status,
             received_at=datetime.utcnow(),
         )
@@ -251,17 +266,8 @@ def poll_all_companies():
         skipped_count = 0
 
         for i, company in enumerate(companies):
-            # Skip trial-expired
-            if company.trial_expired:
-                skipped_count += 1
-                continue
-
-            # Skip if monthly email limit reached
-            if (company.emails_used_this_month or 0) >= (company.emails_limit or 100):
-                logger.info(f"[{company.name}] Monthly limit reached — skipping")
-                skipped_count += 1
-                continue
-
+            # Accounts over their monthly limit are still polled: new emails are stored for
+            # review without an AI reply (see process_company_emails), so nothing goes missing.
             try:
                 process_company_emails(company, db)
                 active_count += 1
@@ -333,6 +339,18 @@ def start_scheduler() -> BackgroundScheduler:
         hour=0,
         minute=0,
         id="monthly_reset",
+        replace_existing=True,
+    )
+
+    # ── Account lifecycle: trial reminders, lapsed plans, usage warnings (hourly) ──
+    from app.services.lifecycle import run_lifecycle
+    from datetime import timedelta
+    scheduler.add_job(
+        run_lifecycle,
+        trigger="interval",
+        hours=1,
+        next_run_time=datetime.utcnow() + timedelta(minutes=1),
+        id="lifecycle",
         replace_existing=True,
     )
 

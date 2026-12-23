@@ -1,65 +1,42 @@
 // src/pages/Settings.jsx — workspace settings (Royaa redesign)
 import { useEffect, useState } from 'react';
-import { api } from '../api';
-import { Icon, Field, Alert, Loader, Status } from '../components/ui';
-import { EMAIL_PRESETS } from '../lib/shared';
+import { api, getCompany, logout } from '../api';
+import { Field, Alert, Loader, Status } from '../components/ui';
+import ChannelsPanel from '../components/ChannelsPanel';
+import EmailConnect from '../components/EmailConnect';
 
 const TONES = ['professional', 'friendly', 'formal'];
 const LANGS = [['both', 'Auto-detect'], ['ar', 'Arabic'], ['en', 'English'], ['fr', 'French']];
 const MODES = [
-  [0,   'Full Auto',  'Sends every reply automatically.'],
+  [0,   'Full Auto',  'Sends every reply automatically, except sensitive or unanswerable messages, which go to you.'],
   [75,  'Smart Auto', 'Sends confident replies; queues the rest for your review.'],
   [100, 'Review All', 'You approve every message before it is sent.'],
 ];
-const WA_STEPS = [
-  'Go to developers.facebook.com → My Apps → Create App → choose Business.',
-  'In your app dashboard → Add Product → WhatsApp → Set up.',
-  'Open WhatsApp → API Setup to find your Phone Number ID and a temporary token.',
-  'For a permanent token: Business Settings → System Users → Add → Generate Token with whatsapp_business_messaging.',
-  'Go to WhatsApp → Configuration → Webhook → Edit → set URL to: https://royaa.site/api/whatsapp/webhook and Verify Token to: royaa-webhook-alaa-secret-2005',
-  'Subscribe to the messages field → Save.',
-  'Paste your Phone Number ID and Access Token below and click Connect.',
-];
-const SECTIONS = ['Company profile', 'Email connection', 'AI configuration', 'WhatsApp'];
+const SECTIONS = ['Company profile', 'Email connection', 'Channels', 'AI configuration', 'Account'];
+const PROVIDER = { google: 'Gmail · connected with Google', microsoft: 'Outlook · connected with Microsoft' };
 
-export default function Settings({ showToast, onNav }) {
+export default function Settings({ showToast, onNav, onSummary }) {
   const [loaded,    setLoaded]   = useState(false);
   const [section,   setSection]  = useState('Company profile');
   const [profile,   setProfile]  = useState({ name: '', industry: '', tone: 'professional', default_language: 'ar', signature: '' });
   const [ai,        setAi]       = useState({ ai_instructions: '', auto_send_threshold: 80 });
   const [connected, setConnected]= useState(null);
-  const [conn,      setConn]     = useState({ imap_host: '', imap_user: '', imap_port: '993', smtp_host: '', smtp_user: '', smtp_port: '587' });
-  const [passes,    setPasses]   = useState({ imap: '', smtp: '' });
-  const [preset,    setPreset]   = useState('');
+  const [changing,  setChanging] = useState(false);
   const [saving,    setSaving]   = useState('');
-  const [testing,   setTesting]  = useState(false);
-  const [testRes,   setTestRes]  = useState(null);
-  const [isPaid,    setIsPaid]   = useState(false);
-  const [waConnected, setWaConnected] = useState(false);
-  const [waDisplay,   setWaDisplay]   = useState('');
-  const [waCreds,     setWaCreds]     = useState({ phone_number_id: '', access_token: '', display_number: '' });
-  const [waSaving,    setWaSaving]    = useState(false);
+  const [pw,        setPw]       = useState({ current_password: '', new_password: '' });
+  const [delEmail,  setDelEmail] = useState('');
 
   useEffect(() => {
     api('/settings').then(d => {
       setProfile({ name: '', industry: '', tone: 'professional', default_language: 'ar', signature: '', ...(d.profile || {}) });
       const ec = d.email_connection || {};
-      setConn({ imap_host: ec.imap_host || '', imap_user: ec.imap_user || '', imap_port: ec.imap_port || '993', smtp_host: ec.smtp_host || '', smtp_user: ec.smtp_user || '', smtp_port: ec.smtp_port || '587' });
       setAi({ ai_instructions: d.ai_config?.ai_instructions || '', auto_send_threshold: d.ai_config?.auto_send_threshold ?? 80 });
-      if (ec.imap_host && ec.imap_user) setConnected({ email: ec.imap_user, host: ec.imap_host });
-      setWaConnected(!!d.whatsapp?.connected);
-      setWaDisplay(d.whatsapp?.display_number || '');
-      setIsPaid(!!d.is_paid || !!d.whatsapp?.plan_allowed);
+      if (ec.email_connected && ec.imap_user) setConnected({ email: ec.imap_user, host: ec.imap_host, provider: ec.oauth_provider, status: ec.status, error: ec.last_error });
+      const want = new URLSearchParams(window.location.search).get('section');
+      if (want && SECTIONS.includes(want)) setSection(want);
     }).catch(e => showToast('Failed to load settings: ' + e.message, 'error'))
       .finally(() => setLoaded(true));
   }, []);
-
-  function choosePreset(key) {
-    const p = EMAIL_PRESETS.find(x => x.key === key);
-    setPreset(key);
-    setConn(c => ({ ...c, imap_host: p.imap, smtp_host: p.smtp, imap_port: '993', smtp_port: '587' }));
-    setTestRes(null);
-  }
 
   async function saveProfile() {
     setSaving('profile');
@@ -68,37 +45,11 @@ export default function Settings({ showToast, onNav }) {
     setSaving('');
   }
 
-  async function saveIMAP() {
-    setSaving('imap');
-    try {
-      await api('/settings/email-connection', {
-        method: 'PUT',
-        body: JSON.stringify({
-          imap_host: conn.imap_host, imap_user: conn.imap_user, imap_password: passes.imap || undefined, imap_port: conn.imap_port,
-          smtp_host: conn.smtp_host, smtp_user: conn.smtp_user || conn.imap_user, smtp_password: passes.smtp || passes.imap || undefined, smtp_port: conn.smtp_port,
-        }),
-      });
-      showToast('Email connection saved!', 'success');
-      setConnected({ email: conn.imap_user, host: conn.imap_host });
-      setTestRes(null);
-    } catch (e) { showToast('Save failed: ' + e.message, 'error'); }
-    setSaving('');
-  }
-
-  async function testConn() {
-    setTesting(true); setTestRes(null);
-    try {
-      const d = await api('/settings/test-connection', { method: 'POST', body: JSON.stringify({ imap_host: conn.imap_host, imap_user: conn.imap_user, imap_password: passes.imap }) });
-      setTestRes({ ok: d.status === 'ok', msg: d.message });
-    } catch (e) { setTestRes({ ok: false, msg: e.message }); }
-    setTesting(false);
-  }
-
   async function disconnect() {
     if (!confirm('Disconnect this email account? Royaa will stop reading and replying to it.')) return;
     try {
       await api('/oauth/disconnect', { method: 'DELETE' });
-      setConnected(null); setPasses({ imap: '', smtp: '' });
+      setConnected(null); setChanging(false); onSummary?.();
       showToast('Email disconnected.', 'success');
     } catch (e) { showToast('Disconnect failed: ' + e.message, 'error'); }
   }
@@ -110,29 +61,26 @@ export default function Settings({ showToast, onNav }) {
     setSaving('');
   }
 
-  async function connectWhatsApp() {
-    setWaSaving(true);
+  async function changePassword() {
+    setSaving('pw');
     try {
-      const res = await api('/whatsapp/connect', { method: 'POST', body: JSON.stringify(waCreds) });
-      setWaConnected(true);
-      setWaDisplay(res.display_number || waCreds.phone_number_id);
-      setWaCreds({ phone_number_id: '', access_token: '', display_number: '' });
-      showToast(res.message || 'WhatsApp connected!', 'success');
-    } catch (e) { showToast(e.message || 'Connection failed. Please check your credentials.', 'error'); }
-    setWaSaving(false);
+      const d = await api('/account/change-password', { method: 'POST', body: JSON.stringify(pw) });
+      showToast(d.message || 'Password updated.', 'success'); setPw({ current_password: '', new_password: '' });
+    } catch (e) { showToast(e.message, 'error'); }
+    setSaving('');
   }
 
-  async function disconnectWhatsApp() {
-    if (!confirm('Disconnect WhatsApp? The AI will stop receiving WhatsApp messages.')) return;
+  async function deleteAccount() {
+    if (!confirm('Delete your Royaa account permanently? Any subscription is cancelled, and your settings, files and message history are erased. This cannot be undone.')) return;
+    setSaving('delete');
     try {
-      await api('/whatsapp/disconnect', { method: 'DELETE' });
-      setWaConnected(false); setWaDisplay('');
-      showToast('WhatsApp disconnected.', 'success');
-    } catch (e) { showToast('Disconnect failed: ' + e.message, 'error'); }
+      await api('/account', { method: 'DELETE', body: JSON.stringify({ confirm_email: delEmail }) });
+      logout();
+    } catch (e) { showToast(e.message, 'error'); setSaving(''); }
   }
 
-  const activePreset = EMAIL_PRESETS.find(p => p.key === preset);
   const set = (k) => (e) => setProfile({ ...profile, [k]: e.target.value });
+  const accountEmail = getCompany().email || '';
 
   return (
     <main className="page">
@@ -141,7 +89,7 @@ export default function Settings({ showToast, onNav }) {
         <aside>
           {SECTIONS.map(x => (
             <button key={x} className={section === x ? 'active' : ''} onClick={() => setSection(x)}>
-              {x}{x === 'WhatsApp' && !isPaid && <b>STARTER</b>}
+              {x}
             </button>
           ))}
         </aside>
@@ -167,55 +115,28 @@ export default function Settings({ showToast, onNav }) {
             {section === 'Email connection' && <>
               <div className="settings-head">
                 <h2>Email connection</h2>
-                <p>{connected ? 'Your inbox is connected and receiving messages.' : 'Connect with an App Password — Gmail, Outlook, Yahoo, Zoho or company email.'}</p>
+                <p>{connected && !changing ? 'Royaa checks this inbox every minute and replies from it.' : 'Connect the inbox your customers write to. Royaa reads new messages and replies from that address.'}</p>
               </div>
-              {connected ? <>
-                <div className="connected">
+              {connected && !changing ? <>
+                <div className={`connected ${connected.status === 'error' ? 'is-error' : ''}`}>
                   <span className="active-dot" />
-                  <p><b>{connected.email}</b><small>{connected.host} · Royaa is monitoring this inbox</small></p>
-                  <Status code="active">Connected</Status>
+                  <p><b>{connected.email}</b><small>{PROVIDER[connected.provider] || `${connected.host} · app password`}</small></p>
+                  <Status code={connected.status === 'error' ? 'failed' : 'active'}>{connected.status === 'error' ? 'Needs attention' : 'Connected'}</Status>
                 </div>
+                {connected.status === 'error' && <Alert>{connected.error || 'Royaa couldn’t sign in to this inbox.'} Reconnect below to fix it.</Alert>}
                 <div className="split-actions">
-                  <button className="btn soft" onClick={() => setConnected(null)}>Change email</button>
+                  <button className={`btn ${connected.status === 'error' ? 'primary' : 'soft'}`} onClick={() => setChanging(true)}>{connected.status === 'error' ? 'Reconnect' : 'Use a different inbox'}</button>
                   <button className="delete" onClick={disconnect}>Disconnect</button>
                 </div>
               </> : <>
-                <div className="providers">
-                  {EMAIL_PRESETS.map(x => <button type="button" key={x.key} className={preset === x.key ? 'active' : ''} onClick={() => choosePreset(x.key)}><span>{x.label[0]}</span>{x.label}</button>)}
-                </div>
-                {activePreset && (
-                  <div className="guide">
-                    <span>1</span>
-                    <p><b>{activePreset.title}</b><small>{activePreset.path}</small></p>
-                    {activePreset.url && <a href={activePreset.url} target="_blank" rel="noopener noreferrer">Open guide ↗</a>}
-                  </div>
-                )}
-                <Field label="Email address"><input type="email" value={conn.imap_user} onChange={e => setConn({ ...conn, imap_user: e.target.value, smtp_user: e.target.value })} placeholder="support@yourcompany.com" /></Field>
-                <Field label="App password" hint="From your email security settings — not your regular account password.">
-                  <input type="password" autoComplete="new-password" value={passes.imap} onChange={e => setPasses({ ...passes, imap: e.target.value })} placeholder="•••• •••• •••• ••••" />
-                </Field>
-                <details className="advanced" open={preset === 'custom'}>
-                  <summary>Advanced server settings <span>+</span></summary>
-                  <div className="form-grid">
-                    <Field label="IMAP host"><input value={conn.imap_host} onChange={e => setConn({ ...conn, imap_host: e.target.value })} placeholder="imap.yourcompany.com" /></Field>
-                    <Field label="Port"><input value={conn.imap_port} onChange={e => setConn({ ...conn, imap_port: e.target.value })} /></Field>
-                    <Field label="SMTP host"><input value={conn.smtp_host} onChange={e => setConn({ ...conn, smtp_host: e.target.value })} placeholder="smtp.yourcompany.com" /></Field>
-                    <Field label="Port"><input value={conn.smtp_port} onChange={e => setConn({ ...conn, smtp_port: e.target.value })} /></Field>
-                  </div>
-                  <Field label="SMTP password" hint="Leave blank to use the same App Password."><input type="password" value={passes.smtp} onChange={e => setPasses({ ...passes, smtp: e.target.value })} placeholder="Usually leave blank" /></Field>
-                </details>
-                {testRes?.ok && <div className="connection-success"><Icon name="check" /> {testRes.msg || 'Connection successful.'}</div>}
-                {testRes && !testRes.ok && <Alert>{testRes.msg}</Alert>}
-                <div className="split-actions">
-                  <button className="btn soft" onClick={testConn} disabled={testing || !conn.imap_host || !conn.imap_user || !passes.imap}>{testing ? 'Testing…' : 'Test connection'}</button>
-                  <button className="btn primary" onClick={saveIMAP} disabled={saving === 'imap' || !conn.imap_host || !conn.imap_user}>{saving === 'imap' ? 'Saving…' : 'Save connection'}</button>
-                </div>
+                <EmailConnect showToast={showToast} onSaved={c => { setConnected({ ...c, provider: null, status: 'ok' }); setChanging(false); onSummary?.(); }} />
+                {changing && <button className="link-btn" onClick={() => setChanging(false)}>Keep the current inbox</button>}
               </>}
             </>}
 
             {section === 'AI configuration' && <>
               <div className="settings-head"><h2>AI configuration</h2><p>Control how Royaa creates and sends replies.</p></div>
-              <Field label={<>Custom instructions <b className="new">NEW</b></>} hint="Tell the AI what to say — or avoid.">
+              <Field label="Custom instructions" hint="Rules the AI always follows, for example what it must never promise.">
                 <textarea className="tall" value={ai.ai_instructions} onChange={e => setAi({ ...ai, ai_instructions: e.target.value })} placeholder="For example: Never offer a discount above 10%…" />
               </Field>
               <div className="field"><span>Auto-reply mode</span>
@@ -230,47 +151,23 @@ export default function Settings({ showToast, onNav }) {
               <button className="btn primary" onClick={saveAI} disabled={saving === 'ai'}>{saving === 'ai' ? 'Saving…' : 'Save configuration'}</button>
             </>}
 
-            {section === 'WhatsApp' && <>
-              <div className="settings-head"><h2>WhatsApp</h2><p>Reply automatically to customers on WhatsApp Business.</p></div>
-              {!isPaid ? (
-                <div className="upsell">
-                  <span><Icon name="whatsapp" size={26} /></span>
-                  <h3>WhatsApp AI auto-reply</h3>
-                  <p>Automatically reply to your customers on WhatsApp — 24/7, in Arabic, English or French.<br />Available on Starter, Growth and Business plans.</p>
-                  <button className="btn primary" onClick={() => onNav('billing')}>Upgrade to unlock <Icon name="arrow" size={15} /></button>
-                </div>
-              ) : waConnected ? <>
-                <div className="connected whatsapp-connect">
-                  <span><Icon name="whatsapp" /></span>
-                  <p><b>{waDisplay || 'Business number active'}</b><small>Royaa is receiving and replying to WhatsApp messages.</small></p>
-                  <Status code="active">Connected</Status>
-                </div>
-                <div className="split-actions">
-                  <button className="btn soft" onClick={() => setWaConnected(false)}>Update credentials</button>
-                  <button className="delete" onClick={disconnectWhatsApp}>Disconnect</button>
-                </div>
-              </> : <>
-                <div className="connected whatsapp-connect">
-                  <span><Icon name="whatsapp" /></span>
-                  <p><b>WhatsApp is included in your plan</b><small>Connect through the Meta Developer Portal in seven guided steps.</small></p>
-                </div>
-                <details className="advanced" style={{ marginTop: 14 }}>
-                  <summary>7-step connection guide <span>+</span></summary>
-                  <div className="guide-steps" style={{ paddingTop: 12 }}>
-                    {WA_STEPS.map((t, i) => <div key={i}><span>{i + 1}</span>{t}</div>)}
-                    <a className="guide-link" href="https://developers.facebook.com" target="_blank" rel="noopener noreferrer"><Icon name="external" size={13} /> Open Meta Developer Portal</a>
-                  </div>
-                </details>
-                <Field label="Phone Number ID" hint="Meta → WhatsApp → API Setup. Looks like 123456789012345.">
-                  <input value={waCreds.phone_number_id} onChange={e => setWaCreds({ ...waCreds, phone_number_id: e.target.value })} placeholder="Enter your Phone Number ID" />
-                </Field>
-                <Field label="Access Token" hint="Permanent system-user token from Meta Business Settings (starts with EAA…).">
-                  <input type="password" autoComplete="new-password" value={waCreds.access_token} onChange={e => setWaCreds({ ...waCreds, access_token: e.target.value })} placeholder="Enter your permanent token" />
-                </Field>
-                <button className="btn primary" onClick={connectWhatsApp} disabled={waSaving || !waCreds.phone_number_id.trim() || !waCreds.access_token.trim()}>
-                  {waSaving ? 'Connecting…' : 'Connect WhatsApp'}
-                </button>
-              </>}
+            {section === 'Channels' && <ChannelsPanel showToast={showToast} onNav={onNav} />}
+
+            {section === 'Account' && <>
+              <div className="settings-head"><h2>Account</h2><p>Sign-in details for {accountEmail || 'this workspace'}.</p></div>
+              <h3 className="settings-sub">Change password</h3>
+              <div className="form-grid even">
+                <Field label="Current password" hint="Leave empty if you signed up with Google or Microsoft."><input type="password" autoComplete="current-password" value={pw.current_password} onChange={e => setPw({ ...pw, current_password: e.target.value })} /></Field>
+                <Field label="New password" hint="At least 8 characters."><input type="password" autoComplete="new-password" value={pw.new_password} onChange={e => setPw({ ...pw, new_password: e.target.value })} /></Field>
+              </div>
+              <button className="btn primary" onClick={changePassword} disabled={saving === 'pw' || pw.new_password.length < 8}>{saving === 'pw' ? 'Updating…' : 'Update password'}</button>
+
+              <div className="danger-zone">
+                <h3 className="settings-sub">Delete account</h3>
+                <p>Cancels any subscription immediately and permanently erases your workspace: settings, knowledge files, channels and message history. To keep your data and just stop paying, cancel your plan in <button className="link-btn" onClick={() => onNav('billing')}>Billing</button> instead.</p>
+                <Field label={`Type ${accountEmail || 'your account email'} to confirm`}><input value={delEmail} onChange={e => setDelEmail(e.target.value)} autoComplete="off" /></Field>
+                <button className="btn danger-soft" onClick={deleteAccount} disabled={saving === 'delete' || !delEmail || delEmail.trim().toLowerCase() !== accountEmail.toLowerCase()}>{saving === 'delete' ? 'Deleting…' : 'Delete my account'}</button>
+              </div>
             </>}
           </>}
         </section>

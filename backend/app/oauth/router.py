@@ -17,12 +17,15 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Company
-from app.auth.middleware import get_current_company
+from app.auth.middleware import get_current_company, get_current_admin
 from app.config import settings
 from app.utils.encryption import encrypt, decrypt
 import httpx
 import logging
 import json
+import secrets
+from datetime import datetime, timedelta
+from jose import jwt, JWTError
 
 router = APIRouter(prefix="/api/oauth", tags=["oauth"])
 logger = logging.getLogger(__name__)
@@ -117,6 +120,31 @@ def get_redirect_uri(provider: str) -> str:
     return uri
 
 
+# ─── Signed OAuth state ───────────────────────────────────────────────────────
+# The state round-trips through the provider. Signing it (and expiring it after 15 minutes) stops
+# anyone from forging a callback that attaches their mailbox to another account, or logs a victim
+# into the attacker's account.
+
+def _make_state(purpose: str, provider: str, company_id: str | None = None) -> str:
+    data = {"purpose": purpose, "p": provider, "n": secrets.token_urlsafe(8),
+            "exp": datetime.utcnow() + timedelta(minutes=15)}
+    if company_id:
+        data["cid"] = str(company_id)
+    return jwt.encode(data, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def _read_state(state: str, provider: str) -> dict | None:
+    try:
+        data = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    except JWTError:
+        return None
+    return data if data.get("p") == provider and data.get("purpose") in ("connect", "social") else None
+
+
+def _fail(reason: str) -> RedirectResponse:
+    return RedirectResponse(url=f"{settings.FRONTEND_URL}/?oauth=error&reason={reason}")
+
+
 # ─── GET /api/oauth/providers ─────────────────────────────────────────────────
 
 @router.get("/providers")
@@ -134,9 +162,9 @@ def list_providers():
 
 
 @router.get("/debug")
-def oauth_debug():
+def oauth_debug(admin=Depends(get_current_admin)):
     """
-    ⚙️ Diagnostic endpoint — NO auth required.
+    ⚙️ Diagnostic endpoint (admin token required).
     Shows the EXACT redirect_uri that will be sent to each OAuth provider.
     Open in browser: http://localhost:8000/api/oauth/debug
 
@@ -181,8 +209,8 @@ def authorize(
     scopes = " ".join(p["scopes"])
     redirect_uri = get_redirect_uri(provider)
 
-    # state encodes the company_id so callback knows which account to update
-    state = f"{company.id}|{provider}"
+    # Signed, short-lived state: says which account to update and can't be forged
+    state = _make_state("connect", provider, company.id)
 
     params = {
         "client_id": client_id,
@@ -195,7 +223,10 @@ def authorize(
     # Google-specific params for offline access + refresh token
     if provider == "google":
         params["access_type"] = "offline"
-        params["prompt"] = "consent"
+        params["prompt"] = "consent"            # always returns a refresh token
+        params["include_granted_scopes"] = "true"
+    if provider == "microsoft":
+        params["prompt"] = "select_account"
 
     # Yahoo requires nonce for OpenID Connect
     if provider == "yahoo":
@@ -237,7 +268,7 @@ def authorize_social(provider: str):
         scopes = " ".join(p["scopes"])
 
     redirect_uri = get_redirect_uri(provider)
-    state = f"auth|{provider}"  # Special state for social login flow
+    state = _make_state("social", provider)
 
     params = {
         "client_id": client_id,
@@ -279,30 +310,17 @@ async def callback(
             url=f"{settings.FRONTEND_URL}/?oauth=error&reason=unknown_provider"
         )
 
-    # Extract company_id from state
-    # State can be:
-    #   "{company_id}|{provider}"   → email connection from dashboard (existing user)
-    #   "auth|{provider}"           → social login from register page (new/returning user)
-    is_social_login = state.startswith("auth|")
-
-    if is_social_login:
-        # Social login flow — no existing company required yet
-        company = None
-        company_id = None
-    else:
-        try:
-            company_id, prov = state.split("|", 1)
-            if prov != provider:
-                raise ValueError("Provider mismatch")
-        except Exception:
-            return RedirectResponse(
-                url=f"{settings.FRONTEND_URL}/?oauth=error&reason=invalid_state"
-            )
-        company = db.query(Company).filter(Company.id == company_id).first()
+    data = _read_state(state, provider)
+    if not data:
+        return _fail("invalid_state")
+    is_social_login = data["purpose"] == "social"
+    company = None
+    if not is_social_login:
+        company = db.query(Company).filter(Company.id == data.get("cid")).first()
         if not company:
-            return RedirectResponse(
-                url=f"{settings.FRONTEND_URL}/?oauth=error&reason=company_not_found"
-            )
+            return _fail("company_not_found")
+    if not code:
+        return _fail("missing_code")
 
     p = PROVIDERS[provider]
     redirect_uri = get_redirect_uri(provider)
@@ -369,16 +387,22 @@ async def callback(
 
         id_field = "google_id" if provider == "google" else "microsoft_id" if provider == "microsoft" else None
 
-        # Find by social ID first, then by email
+        # Find by social ID first, then by email — but only link to an existing account when the
+        # provider vouches for the address. Microsoft's `mail` can be set by any tenant admin, so a
+        # Microsoft sign-in never takes over a password account by email alone.
         existing = None
         if id_field and social_id:
             existing = db.query(Company).filter(getattr(Company, id_field) == social_id).first()
         if not existing:
-            existing = db.query(Company).filter(Company.email == email_address).first()
-            if existing and id_field and social_id:
-                setattr(existing, id_field, social_id)
-                existing.email_verified = True
-                db.commit()
+            by_email = db.query(Company).filter(Company.email == email_address).first()
+            if by_email:
+                if provider == "google" and user_info.get("verified") and id_field and social_id:
+                    setattr(by_email, id_field, social_id)
+                    by_email.email_verified = True
+                    db.commit()
+                    existing = by_email
+                else:
+                    return _fail("account_exists")
 
         if not existing:
             # Auto-create account
@@ -393,14 +417,23 @@ async def callback(
             db.add(existing)
             db.commit()
             db.refresh(existing)
+            from app.services.lifecycle import send_welcome
+            send_welcome(db, existing)
 
         jwt_token = create_company_token(existing.id)
         logger.info(f"Social login: {existing.name} via {provider} ({email_address})")
-        return RedirectResponse(
-            url=f"{settings.FRONTEND_URL}/?social_token={jwt_token}&social_email={email_address}&social_name={existing.name}&onboarding={'1' if not existing.onboarding_complete else '0'}&oauth=success&provider={provider}"
-        )
+        # The session token goes in the URL fragment: browsers never send it to a server or
+        # put it in a Referer header, unlike a query string.
+        frag = httpx.QueryParams({
+            "social_token": jwt_token, "social_email": email_address, "social_name": existing.name,
+            "onboarding": "1" if not existing.onboarding_complete else "0", "provider": provider,
+        })
+        return RedirectResponse(url=f"{settings.FRONTEND_URL.rstrip('/')}/#{frag}")
 
     # ── EMAIL CONNECTION FLOW (from dashboard settings) ────────────────────
+    if provider in ("google", "microsoft") and not refresh_token:
+        # Without a refresh token the connection would silently die within the hour.
+        return _fail("no_refresh_token")
     # Store encrypted tokens in company record
     token_data = json.dumps({
         "provider": provider,
@@ -419,12 +452,13 @@ async def callback(
     company.smtp_password_encrypted = encrypt(token_data)
     company.email_connected = True
     company.oauth_provider = provider
+    company.email_status, company.email_last_error = "ok", None
 
     db.commit()
     logger.info(f"OAuth email connected: {company.name} via {provider} ({email_address})")
 
     return RedirectResponse(
-        url=f"{settings.FRONTEND_URL}/?oauth=success&provider={provider}&email={email_address}"
+        url=f"{settings.FRONTEND_URL}/?" + str(httpx.QueryParams({"oauth": "success", "provider": p["name"], "email": email_address}))
     )
 
 
@@ -439,7 +473,8 @@ async def get_user_info(provider: str, access_token: str) -> dict:
                 )
                 r.raise_for_status()
                 d = r.json()
-                return {"id": d.get("id",""), "email": d.get("email",""), "name": d.get("name","")}
+                return {"id": d.get("id",""), "email": d.get("email",""), "name": d.get("name",""),
+                        "verified": bool(d.get("verified_email"))}
 
             elif provider == "microsoft":
                 r = await client.get(
@@ -496,7 +531,16 @@ def disconnect_oauth(
     company: Company = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
-    """Disconnect OAuth — clears stored tokens."""
+    """Disconnect the inbox — revokes Google's grant when there is one, then clears stored credentials."""
+    if company.oauth_provider == "google" and company.imap_password_encrypted:
+        try:
+            token = json.loads(decrypt(company.imap_password_encrypted)).get("refresh_token")
+            if token:
+                httpx.post("https://oauth2.googleapis.com/revoke", data={"token": token}, timeout=8)
+        except Exception as e:
+            logger.info(f"Google revoke skipped: {e}")
+    company.email_status = None
+    company.email_last_error = None
     company.imap_host = None
     company.imap_user = None
     company.imap_password_encrypted = None

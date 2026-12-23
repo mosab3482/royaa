@@ -51,77 +51,41 @@ def get_body(msg) -> str:
 
 # ─── OAuth Token Refresh ──────────────────────────────────────────────────────
 
-def _refresh_google_token(refresh_token: str) -> str:
-    """Refresh a Google OAuth access token using the refresh token."""
+REVOKED_MSG = {
+    "google": "Google access expired or was revoked. Reconnect Gmail in Settings.",
+    "microsoft": "Microsoft access expired or was revoked. Reconnect Outlook in Settings.",
+}
+
+
+def _refresh_access_token(provider: str, refresh_token: str) -> tuple[str, str, str]:
+    """Trade a refresh token for a new access token.
+
+    Returns (access_token, new_refresh_token_or_empty, error_message_or_empty). Microsoft rotates
+    refresh tokens, so the new one must be stored or the connection dies when the old one expires.
+    """
     import httpx
     from app.config import settings
+    if provider == "google":
+        url = "https://oauth2.googleapis.com/token"
+        data = {"client_id": settings.GOOGLE_CLIENT_ID, "client_secret": settings.GOOGLE_CLIENT_SECRET}
+    else:
+        url = f"https://login.microsoftonline.com/{settings.MICROSOFT_TENANT or 'common'}/oauth2/v2.0/token"
+        data = {
+            "client_id": settings.MICROSOFT_CLIENT_ID, "client_secret": settings.MICROSOFT_CLIENT_SECRET,
+            "scope": "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access",
+        }
     try:
-        r = httpx.post(
-            "https://oauth2.googleapis.com/token",
-            data={
-                "grant_type": "refresh_token",
-                "refresh_token": refresh_token,
-                "client_id": settings.GOOGLE_CLIENT_ID,
-                "client_secret": settings.GOOGLE_CLIENT_SECRET,
-            },
-            timeout=10,
-        )
-        r.raise_for_status()
-        return r.json().get("access_token", "")
+        r = httpx.post(url, data={"grant_type": "refresh_token", "refresh_token": refresh_token, **data}, timeout=10)
+        body = r.json() if r.content else {}
+        if r.status_code >= 400:
+            logger.error(f"{provider} token refresh failed: {body.get('error')} {str(body.get('error_description', ''))[:120]}")
+            if body.get("error") in ("invalid_grant", "unauthorized_client", "invalid_client"):
+                return "", "", REVOKED_MSG[provider]
+            return "", "", f"{provider.title()} sign-in is temporarily unavailable."
+        return body.get("access_token", ""), body.get("refresh_token", ""), ""
     except Exception as e:
-        logger.error(f"Google token refresh failed: {e}")
-        return ""
-
-
-def _refresh_microsoft_token(refresh_token: str) -> str:
-    """Refresh a Microsoft OAuth access token using the refresh token."""
-    import httpx
-    from app.config import settings
-    try:
-        tenant = settings.MICROSOFT_TENANT or "common"
-        r = httpx.post(
-            f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
-            data={
-                "grant_type": "refresh_token",
-                "refresh_token": refresh_token,
-                "client_id": settings.MICROSOFT_CLIENT_ID,
-                "client_secret": settings.MICROSOFT_CLIENT_SECRET,
-                "scope": "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access",
-            },
-            timeout=10,
-        )
-        r.raise_for_status()
-        return r.json().get("access_token", "")
-    except Exception as e:
-        logger.error(f"Microsoft token refresh failed: {e}")
-        return ""
-
-
-def _get_fresh_access_token(token_data: dict, provider: str) -> tuple[str, bool]:
-    """
-    Get a guaranteed-fresh OAuth access token by always trying the
-    refresh_token first (most reliable). Returns (access_token, was_refreshed).
-    """
-    refresh_token = token_data.get("refresh_token", "")
-    access_token = token_data.get("access_token", "")
-    was_refreshed = False
-
-    # Always try to refresh if we have a refresh_token — access tokens expire in 1h
-    if refresh_token:
-        logger.info(f"Refreshing OAuth access token via {provider}")
-        new_token = ""
-        if provider == "google":
-            new_token = _refresh_google_token(refresh_token)
-        elif provider == "microsoft":
-            new_token = _refresh_microsoft_token(refresh_token)
-        if new_token:
-            access_token = new_token
-            was_refreshed = True
-
-    if not access_token:
-        logger.warning(f"Could not get access token for OAuth provider: {provider}")
-
-    return access_token, was_refreshed
+        logger.error(f"{provider} token refresh failed: {e}")
+        return "", "", f"{provider.title()} sign-in is temporarily unavailable."
 
 
 def _build_oauth2_string(user: str, access_token: str) -> str:
@@ -138,15 +102,16 @@ def fetch_company_emails(
     limit: int = 5,
     oauth_provider: str = None,   # "google", "microsoft", "yahoo", or None
     company_id: str = None,       # Passed so we can persist refreshed tokens
-) -> tuple[List[Dict], Optional[str]]:
+) -> tuple[List[Dict], Optional[str], Optional[str]]:
     """
     Connect to a company's IMAP inbox and fetch unseen emails.
-    Returns (emails, new_encrypted_token_or_None).
+    Returns (emails, new_encrypted_token_or_None, error_message_or_None).
     Supports both App Password (manual) and OAuth 2.0 (XOAUTH2) connections.
     """
     from app.utils.encryption import encrypt, decrypt
     emails = []
     new_encrypted_token = None
+    error = None
     try:
         # Detect if password field contains OAuth token JSON
         token_data = None
@@ -169,16 +134,18 @@ def fetch_company_emails(
 
         if token_data and oauth_provider in ("google", "microsoft"):
             # ── OAuth XOAUTH2 login with auto-refresh ────────────────────
-            access_token, was_refreshed = _get_fresh_access_token(token_data, oauth_provider)
+            access_token, new_refresh, refresh_error = "", "", ""
+            if token_data.get("refresh_token"):
+                access_token, new_refresh, refresh_error = _refresh_access_token(oauth_provider, token_data["refresh_token"])
             if not access_token:
                 logger.error(f"[{imap_user}] OAuth access token unavailable — skipping")
-                return [], None
+                return [], None, refresh_error or REVOKED_MSG.get(oauth_provider, "Sign-in expired. Reconnect in Settings.")
 
-            if was_refreshed:
-                # Persist the new token so it's used next time
-                token_data["access_token"] = access_token
-                new_encrypted_token = encrypt(json.dumps(token_data))
-                logger.info(f"[{imap_user}] Refreshed and persisted new access token")
+            # Persist the fresh token (and Microsoft's rotated refresh token) for the next run
+            token_data["access_token"] = access_token
+            if new_refresh:
+                token_data["refresh_token"] = new_refresh
+            new_encrypted_token = encrypt(json.dumps(token_data))
 
             auth_string = _build_oauth2_string(imap_user, access_token)
             try:
@@ -186,7 +153,7 @@ def fetch_company_emails(
                 logger.info(f"[{imap_user}] OAuth XOAUTH2 login successful ({oauth_provider})")
             except imaplib.IMAP4.error as e:
                 logger.error(f"[{imap_user}] XOAUTH2 login failed after refresh: {e}")
-                return [], None
+                return [], new_encrypted_token, "The mail server refused Royaa's sign-in. Reconnect your email in Settings."
         else:
             # ── Plain password / App Password login ──────────────────────
             plain_password = imap_password
@@ -238,10 +205,14 @@ def fetch_company_emails(
 
     except imaplib.IMAP4.error as e:
         logger.error(f"IMAP auth error for {imap_user}: {e}")
+        error = "The email address or app password was rejected. Create a new app password and reconnect."
+    except (OSError, TimeoutError) as e:
+        logger.error(f"IMAP network error for {imap_user}: {e}")
+        error = None   # transient: don't alarm the user over one network blip
     except Exception as e:
         logger.error(f"IMAP error for {imap_user}: {e}")
 
-    return emails, new_encrypted_token
+    return emails, new_encrypted_token, error
 
 
 # ─── Legacy fallback ─────────────────────────────────────────────────────────

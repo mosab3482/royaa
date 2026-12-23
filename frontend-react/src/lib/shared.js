@@ -26,8 +26,8 @@ export const NAV = [
 export const EMAIL_PRESETS = [
   { key: 'gmail',   label: 'Gmail',   imap: 'imap.gmail.com',        smtp: 'smtp.gmail.com',      url: 'https://myaccount.google.com/apppasswords',
     title: 'Create a Gmail App Password', path: 'Google Account → Security → 2-Step Verification → App passwords' },
-  { key: 'outlook', label: 'Outlook', imap: 'outlook.office365.com', smtp: 'smtp.office365.com',  url: 'https://account.live.com/proofs/AppPassword',
-    title: 'Create an Outlook App Password', path: 'account.microsoft.com → Security → Two-step verification → App passwords' },
+  { key: 'outlook', label: 'Outlook', imap: 'outlook.office365.com', smtp: 'smtp.office365.com',  url: null,
+    title: 'Use “Continue with Microsoft” for Outlook', path: 'Outlook.com, Hotmail and Microsoft 365 no longer accept app passwords for mail apps. The Microsoft button above is the reliable way to connect.' },
   { key: 'zoho',    label: 'Zoho',    imap: 'imap.zoho.com',         smtp: 'smtp.zoho.com',       url: 'https://accounts.zoho.com/home#security/app-specific-password',
     title: 'Create a Zoho App-Specific Password', path: 'accounts.zoho.com → Security → App-Specific Passwords · enable IMAP in Mail settings' },
   { key: 'yahoo',   label: 'Yahoo',   imap: 'imap.mail.yahoo.com',   smtp: 'smtp.mail.yahoo.com', url: 'https://login.yahoo.com/account/security',

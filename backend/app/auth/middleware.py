@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Company, Admin
 from app.auth.jwt import decode_company_token, decode_admin_token
-from datetime import datetime
+from datetime import datetime, timedelta
 
 bearer = HTTPBearer()
 
@@ -22,12 +22,16 @@ def get_current_company(
     if not company:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Company not found or suspended")
 
-    # Check trial expiry
+    # A finished trial drops to the Free plan on the spot instead of locking the account out.
     if company.trial_expired:
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Trial expired. Please upgrade your plan to continue."
-        )
+        from app.services.lifecycle import end_trial
+        end_trial(db, company, background=True)
+
+    # Remember when the account was last used (at most one write per 10 minutes).
+    now = datetime.utcnow()
+    if not company.last_seen_at or now - company.last_seen_at > timedelta(minutes=10):
+        company.last_seen_at = now
+        db.commit()
 
     return company
 

@@ -46,12 +46,6 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str
 
-class SocialLoginRequest(BaseModel):
-    provider: str        # google | microsoft
-    id_token: str        # The ID token from Google/Microsoft
-    name: str = ""
-    email: str = ""
-
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
@@ -67,32 +61,9 @@ class ChangePasswordRequest(BaseModel):
 # ─── Email Helper ─────────────────────────────────────────────────────────────
 
 def send_email_background(to: str, subject: str, body: str):
-    """Send email via system SMTP. Reads settings from DB first, falls back to .env."""
-    from app.database import SessionLocal
-    db = SessionLocal()
-    try:
-        def _get(key, default): 
-            row = db.query(SystemSetting).filter(SystemSetting.key == key).first()
-            return row.value if row else default
-        host     = _get("smtp_host",     settings.SYSTEM_SMTP_HOST)
-        port     = int(_get("smtp_port", str(settings.SYSTEM_SMTP_PORT)))
-        user     = _get("smtp_user",     settings.SYSTEM_SMTP_USER)
-        password = _get("smtp_password", settings.SYSTEM_SMTP_PASSWORD)
-    finally:
-        db.close()
-
-    if not user or not password:
-        logger.warning("System SMTP not configured — skipping email send")
-        return
-    try:
-        context = ssl.create_default_context()
-        with smtplib.SMTP_SSL(host, port, context=context) as s:
-            s.login(user, password)
-            msg = f"Subject: {subject}\nFrom: Royaa <{user}>\nTo: {to}\nContent-Type: text/html; charset=utf-8\n\n{body}"
-            s.sendmail(user, to, msg.encode("utf-8"))
-        logger.info(f"Email sent to {to}: {subject}")
-    except Exception as e:
-        logger.error(f"Failed to send email to {to}: {e}")
+    """Send an HTML email from Royaa's own mailbox (admin settings first, then .env)."""
+    from app.services.system_emails import send_system_email
+    send_system_email(to, subject, body)
 
 
 def gen_verification_code() -> str:
@@ -191,6 +162,8 @@ def verify_email(req: VerifyEmailRequest, db: Session = Depends(get_db)):
     company.verification_code = None
     company.verification_code_expires = None
     db.commit()
+    from app.services.lifecycle import send_welcome
+    send_welcome(db, company)
 
     return {"message": "✅ Email verified successfully!", "verified": True}
 
@@ -244,106 +217,6 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     token = create_company_token(company.id)
     return _company_response(company, token)
-
-
-# ─── SOCIAL LOGIN (Google / Microsoft) ────────────────────────────────────────
-
-@router.post("/social-login")
-async def social_login(
-    req: SocialLoginRequest,
-    db: Session = Depends(get_db),
-):
-    """
-    Verify an ID token from Google or Microsoft and log in / auto-register.
-    Frontend passes the id_token obtained from the provider's JS SDK.
-    """
-    provider = req.provider.lower()
-    social_id = None
-    email = req.email
-    name = req.name
-
-    if provider == "google":
-        # Verify Google ID token
-        try:
-            async with httpx.AsyncClient() as client:
-                r = await client.get(
-                    f"https://oauth2.googleapis.com/tokeninfo?id_token={req.id_token}"
-                )
-                if r.status_code != 200:
-                    raise HTTPException(status_code=401, detail="Invalid Google token")
-                info = r.json()
-                # Validate audience
-                if info.get("aud") not in (settings.GOOGLE_CLIENT_ID, ""):
-                    pass  # Still allow in dev — production should enforce aud check
-                social_id = info.get("sub")
-                email = info.get("email", email)
-                name = info.get("name", name) or info.get("given_name", name) or "User"
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.error(f"Google token verification failed: {e}")
-            raise HTTPException(status_code=401, detail="Failed to verify Google token")
-
-    elif provider == "microsoft":
-        # Verify Microsoft ID token via Graph API
-        try:
-            async with httpx.AsyncClient() as client:
-                r = await client.get(
-                    "https://graph.microsoft.com/v1.0/me",
-                    headers={"Authorization": f"Bearer {req.id_token}"},
-                )
-                if r.status_code != 200:
-                    raise HTTPException(status_code=401, detail="Invalid Microsoft token")
-                info = r.json()
-                social_id = info.get("id")
-                email = info.get("mail") or info.get("userPrincipalName", email)
-                name = info.get("displayName", name) or "User"
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.error(f"Microsoft token verification failed: {e}")
-            raise HTTPException(status_code=401, detail="Failed to verify Microsoft token")
-    else:
-        raise HTTPException(status_code=400, detail=f"Unsupported provider: {provider}")
-
-    if not social_id or not email:
-        raise HTTPException(status_code=400, detail="Could not retrieve user info from provider")
-
-    # Find or create company
-    id_field = "google_id" if provider == "google" else "microsoft_id"
-    company = db.query(Company).filter(
-        getattr(Company, id_field) == social_id
-    ).first()
-
-    if not company:
-        # Try by email
-        company = db.query(Company).filter(Company.email == email).first()
-        if company:
-            # Link social ID to existing account
-            setattr(company, id_field, social_id)
-            company.email_verified = True
-            db.commit()
-        else:
-            # Auto-register new account
-            company = Company(
-                name=name or email.split("@")[0],
-                email=email,
-                password_hash=hash_password(secrets.token_urlsafe(24)),  # random unused password
-                email_verified=True,
-                **{id_field: social_id},
-            )
-            db.add(company)
-            db.commit()
-            db.refresh(company)
-
-    if not company.is_active:
-        raise HTTPException(status_code=403, detail="Account suspended. Contact support.")
-
-    token = create_company_token(company.id)
-    return {
-        **_company_response(company, token),
-        "is_new": not company.onboarding_complete,
-    }
 
 
 # ─── FORGOT PASSWORD ──────────────────────────────────────────────────────────

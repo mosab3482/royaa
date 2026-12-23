@@ -8,8 +8,12 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "postgresql://mailai:password@postgres:5432/mailai"
 
-    # Groq AI
-    GROQ_API_KEY: str = ""
+    # AI providers. Optional: keys saved in the admin console take precedence.
+    # Pick the active and fallback provider in Admin → AI providers.
+    GROQ_API_KEY: str = ""        # free tier  - https://console.groq.com/keys
+    GEMINI_API_KEY: str = ""      # free tier  - https://aistudio.google.com/app/apikey
+    ANTHROPIC_API_KEY: str = ""   # paid, cheap (Claude Haiku) - https://platform.claude.com/settings/keys
+    DEEPSEEK_API_KEY: str = ""    # paid, cheap - https://platform.deepseek.com/api_keys
 
     # Polling interval in seconds
     POLL_INTERVAL: int = 60
@@ -29,9 +33,9 @@ class Settings(BaseSettings):
     PAYPAL_MODE: str = "sandbox"  # sandbox or live
     # PayPal recurring billing plan IDs (for auto-renewal subscriptions)
     # Create these at: developer.paypal.com → My Apps → Sandbox → Products → Plans
-    PAYPAL_PLAN_STARTER:  str = ""   # monthly recurring plan ID for Starter ($19/mo)
-    PAYPAL_PLAN_GROWTH:   str = ""   # monthly recurring plan ID for Growth ($49/mo)
-    PAYPAL_PLAN_BUSINESS: str = ""   # monthly recurring plan ID for Business ($99/mo)
+    PAYPAL_PLAN_STARTER:  str = ""   # monthly recurring plan ID for Starter ($9/mo)
+    PAYPAL_PLAN_GROWTH:   str = ""   # monthly recurring plan ID for Growth ($24/mo, shown as Pro)
+    PAYPAL_PLAN_BUSINESS: str = ""   # monthly recurring plan ID for Business ($59/mo)
     # ── Legacy aliases (keep for backward compatibility) ──
     PAYPAL_PLAN_BASIC: str = ""   # old Basic ($29/mo)
     PAYPAL_PLAN_PRO:   str = ""   # old Pro ($79/mo)
@@ -47,9 +51,21 @@ class Settings(BaseSettings):
     STRIPE_PRICE_STARTER:  str = ""   # monthly recurring price ID for Starter plan
     STRIPE_PRICE_GROWTH:   str = ""   # monthly recurring price ID for Growth plan
     STRIPE_PRICE_BUSINESS: str = ""   # monthly recurring price ID for Business plan
+    # Optional yearly prices (2 months free: $90 / $240 / $590). The yearly toggle appears once all three are set.
+    STRIPE_PRICE_STARTER_YEARLY:  str = ""
+    STRIPE_PRICE_GROWTH_YEARLY:   str = ""
+    STRIPE_PRICE_BUSINESS_YEARLY: str = ""
     # ── Legacy aliases ──
     STRIPE_PRICE_BASIC: str = ""   # old Basic plan price ID
     STRIPE_PRICE_PRO:   str = ""   # old Pro plan price ID
+
+    # Meta (WhatsApp Embedded Signup, Messenger, Instagram). All optional:
+    # without META_APP_ID + META_APP_SECRET only the manual WhatsApp connection is offered.
+    META_APP_ID: str = ""
+    META_APP_SECRET: str = ""            # also used to verify webhook signatures
+    META_ES_CONFIG_ID: str = ""          # Facebook Login for Business config, "Embedded Signup" variation
+    META_PAGES_CONFIG_ID: str = ""       # optional Login for Business config for Messenger/Instagram
+    META_GRAPH_VERSION: str = "v27.0"
 
     # System SMTP (for sending trial warning emails)
     SYSTEM_SMTP_HOST: str = "smtp.gmail.com"

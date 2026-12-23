@@ -1,9 +1,12 @@
-// src/pages/Inbox.jsx — Email + WhatsApp inbox (Royaa redesign)
+// src/pages/Inbox.jsx — Email + chat inbox (WhatsApp, Messenger, Instagram)
 import { useEffect, useState } from 'react';
 import { api, timeAgo } from '../api';
-import { Icon, Status, Confidence, Loader } from '../components/ui';
+import { Icon, Status, Loader } from '../components/ui';
 import { initials, senderName, LANG_LABEL } from '../lib/shared';
 import ReviewPanel from '../components/ReviewPanel';
+
+const CHANNEL = { whatsapp: ['whatsapp', 'WhatsApp'], messenger: ['messenger', 'Messenger'], instagram: ['instagram', 'Instagram'] };
+const chatName = (m) => (m.channel || 'whatsapp') === 'whatsapp' ? '+' + m.from_number : `${CHANNEL[m.channel][1]} customer ·${String(m.from_number).slice(-4)}`;
 
 function QuickReply({ emailId, onClose, onRefresh, showToast }) {
   const [reply, setReply] = useState('');
@@ -94,14 +97,14 @@ export default function Inbox({ showToast, onNav }) {
   return (
     <main className="page inbox-page">
       <div className="page-title">
-        <div><h1>Inbox</h1><p>{total.toLocaleString()} {isEmail ? 'conversations' : 'WhatsApp messages'}{status || search ? ' matching your filters' : ''}</p></div>
+        <div><h1>Inbox</h1><p>{total.toLocaleString()} {isEmail ? 'conversations' : 'chat messages'}{status || search ? ' matching your filters' : ''}</p></div>
         <button className="btn soft" onClick={refresh} disabled={loading}><span className="refresh">↻</span> {loading ? 'Refreshing…' : 'Refresh'}</button>
       </div>
 
       <div className="inbox-toolbar">
         <div className="channel-tabs">
           <button className={isEmail ? 'active' : ''} onClick={() => setTab('email')}><Icon name="inbox" size={17} /> Email {counts.email !== null && <b>{counts.email}</b>}</button>
-          <button className={!isEmail ? 'active' : ''} onClick={() => setTab('whatsapp')}><Icon name="whatsapp" size={17} /> WhatsApp {counts.whatsapp !== null && <b>{counts.whatsapp}</b>}</button>
+          <button className={!isEmail ? 'active' : ''} onClick={() => setTab('whatsapp')}><Icon name="messenger" size={17} /> Chats {counts.whatsapp !== null && <b>{counts.whatsapp}</b>}</button>
         </div>
         <form className="filters" onSubmit={e => { e.preventDefault(); load(1); }}>
           <label><Icon name="search" size={18} /><input placeholder="Search conversations…" value={search} onChange={e => setSearch(e.target.value)} /></label>
@@ -120,9 +123,9 @@ export default function Inbox({ showToast, onNav }) {
       {!loading && rows.length === 0 && !status && !search ? (
         <div className="empty-state">
           <span><Icon name={isEmail ? 'inbox' : 'whatsapp'} size={30} /></span>
-          <h3>{isEmail ? 'No emails yet' : 'Connect WhatsApp to Royaa'}</h3>
-          <p>{isEmail ? 'Connect your inbox in Settings and new messages will appear here.' : 'Reply to every customer from the same calm workspace.'}</p>
-          <button className="btn primary" onClick={() => onNav('settings')}>{isEmail ? 'Connect your inbox' : 'Connect WhatsApp'}</button>
+          <h3>{isEmail ? 'No emails yet' : 'No chat messages yet'}</h3>
+          <p>{isEmail ? 'Connect your inbox in Settings and new messages will appear here.' : 'Connect WhatsApp, Messenger or Instagram and every chat lands here.'}</p>
+          <button className="btn primary" onClick={() => onNav('settings')}>{isEmail ? 'Connect your inbox' : 'Connect a channel'}</button>
         </div>
       ) : (
         <div className="message-table card">
@@ -137,16 +140,16 @@ export default function Inbox({ showToast, onNav }) {
           {isEmail ? (
             <div className="table-head">
               <span><input type="checkbox" aria-label="Select all" checked={rows.length > 0 && selected.size === rows.length} onChange={e => setSelected(e.target.checked ? new Set(rows.map(r => r.id)) : new Set())} /></span>
-              <span>Sender & subject</span><span>Category</span><span>Language</span><span>Status</span><span>Confidence</span><span>Received</span><span />
+              <span>Sender & subject</span><span>Category</span><span>Language</span><span>Status</span><span>Received</span><span />
             </div>
           ) : (
-            <div className="table-head wa"><span>From & message</span><span>Category</span><span>Language</span><span>Status</span><span>Confidence</span><span>Received</span><span /></div>
+            <div className="table-head wa"><span>From & message</span><span>Category</span><span>Language</span><span>Status</span><span>Received</span><span /></div>
           )}
 
           {loading ? <Loader /> : rows.length === 0 ? (
             <div className="muted-empty"><Icon name="search" size={26} /><b>No messages found</b>Try a different search or status filter.</div>
           ) : rows.map((m, i) => {
-            const name = isEmail ? senderName(m.sender) : '+' + m.from_number;
+            const name = isEmail ? senderName(m.sender) : chatName(m);
             const open = () => setReview({ kind: tab, id: m.id });
             return isEmail ? (
               <div className="table-row" role="button" tabIndex={0} key={m.id} onClick={open} onKeyDown={e => e.key === 'Enter' && open()}>
@@ -155,7 +158,6 @@ export default function Inbox({ showToast, onNav }) {
                 <span><em className="category">{m.category || '—'}</em></span>
                 <span>{LANG_LABEL[m.language] || m.language || '—'}</span>
                 <span><Status code={m.status} /></span>
-                <span><Confidence n={m.confidence} /></span>
                 <span>{timeAgo(m.received_at)}</span>
                 <span onClick={e => e.stopPropagation()}>
                   {m.status !== 'ignored'
@@ -165,11 +167,10 @@ export default function Inbox({ showToast, onNav }) {
               </div>
             ) : (
               <div className="table-row wa" role="button" tabIndex={0} key={m.id} onClick={open} onKeyDown={e => e.key === 'Enter' && open()}>
-                <span className="sender"><i className={`sender-avatar a${i % 5}`}><Icon name="whatsapp" size={14} /></i><p><b>{name}</b><small>{m.body}</small></p></span>
+                <span className="sender"><i className={`sender-avatar a${i % 5}`} title={CHANNEL[m.channel || 'whatsapp'][1]}><Icon name={CHANNEL[m.channel || 'whatsapp'][0]} size={14} /></i><p><b>{name}</b><small>{m.body}</small></p></span>
                 <span><em className="category">{m.category || '—'}</em></span>
                 <span>{LANG_LABEL[m.language] || m.language || '—'}</span>
                 <span><Status code={m.status} /></span>
-                <span><Confidence n={m.confidence} /></span>
                 <span>{timeAgo(m.received_at)}</span>
                 <span><Icon name="chevron" size={16} /></span>
               </div>

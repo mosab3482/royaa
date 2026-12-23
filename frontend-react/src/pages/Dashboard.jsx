@@ -4,6 +4,8 @@ import { api, timeAgo } from '../api';
 import { Icon, Status, Loader } from '../components/ui';
 import { initials, senderName } from '../lib/shared';
 import ReviewPanel from '../components/ReviewPanel';
+import SetupChecklist from '../components/SetupChecklist';
+import TryAI from '../components/TryAI';
 
 const DONUT_COLORS = ['var(--primary)', '#426d5b', '#e1b86a', '#8ca6b0', '#dfe3dd'];
 
@@ -89,7 +91,7 @@ function CategoryDonut({ categories = [] }) {
   );
 }
 
-export default function Dashboard({ showToast, onNav, company }) {
+export default function Dashboard({ showToast, onNav, company, summary, onSummary }) {
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
   const [reviewId, setReviewId] = useState(null);
@@ -109,7 +111,6 @@ export default function Dashboard({ showToast, onNav, company }) {
   if (!stats) return <Loader label="Loading dashboard…" />;
 
   const s = stats.summary;
-  const trial = stats.plan?.trial_days_left;
   const limitPct = s.emails_limit ? Math.min(100, Math.round((s.total_emails_month / s.emails_limit) * 100)) : 0;
   const recent = stats.recent_emails || [];
   const lastAt = toDate(recent[0]?.received_at);
@@ -133,18 +134,13 @@ export default function Dashboard({ showToast, onNav, company }) {
           <p>Here’s what Royaa has been handling while you were away.</p>
         </div>
         <div className="activity">
-          <span className="active-dot" style={mins === null || mins > 60 ? { background: '#a0aaa5', boxShadow: '0 0 0 4px #eceeeb' } : undefined} />
-          <p><b>AI is active</b><small>Last email {lastLabel}</small></p>
+          <span className="active-dot" style={!summary?.live ? { background: '#a0aaa5', boxShadow: '0 0 0 4px #eceeeb' } : undefined} />
+          <p><b>{summary?.live ? 'Royaa is live' : 'Not connected yet'}</b><small>{summary?.live ? `Last email ${lastLabel}` : 'Connect a channel to start replying'}</small></p>
         </div>
       </section>
 
-      {trial !== null && trial !== undefined && (
-        <section className="trial-banner">
-          <span><Icon name="spark" /></span>
-          <p><b>{trial} {trial === 1 ? 'day' : 'days'} left in your trial</b><small>Royaa has auto-replied to {s.auto_replied} emails this month. Keep the momentum going.</small></p>
-          <button className="btn dark" onClick={() => onNav('billing')}>View plans <Icon name="arrow" size={15} /></button>
-        </section>
-      )}
+      <SetupChecklist checklist={summary?.checklist} onNav={onNav} />
+      {summary && summary.checklist?.done < summary.checklist?.total && <TryAI onDone={onSummary} onNav={onNav} />}
 
       <section className="stat-grid">
         {cards.map(([label, value, delta, foot, icon], i) => (
@@ -175,7 +171,7 @@ export default function Dashboard({ showToast, onNav, company }) {
           <button onClick={() => onNav('inbox')}>View all <Icon name="arrow" size={14} /></button>
         </div>
         {recent.length === 0 ? (
-          <div className="muted-empty"><Icon name="inbox" size={30} /><b>No emails yet</b>Connect your inbox in Settings to get started.</div>
+          <div className="muted-empty"><Icon name="inbox" size={30} /><b>No messages yet</b>{summary?.live ? 'New customer messages will appear here.' : 'Connect a channel in Settings to get started.'}</div>
         ) : (
           <div className="activity-list">
             {recent.map((m, i) => {
