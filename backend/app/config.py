@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # ── Legacy aliases (keep for backward compatibility) ──
     PAYPAL_PLAN_BASIC: str = ""   # old Basic ($29/mo)
     PAYPAL_PLAN_PRO:   str = ""   # old Pro ($79/mo)
+    # Webhook ID from developer.paypal.com → My Apps → your app → Webhooks.
+    # Required to verify that /api/billing/paypal-webhook calls actually came from PayPal.
+    PAYPAL_WEBHOOK_ID: str = ""
 
     # Stripe (for card payments with auto-renewal)
     STRIPE_SECRET_KEY: str = ""

@@ -180,6 +180,20 @@ async def confirm_stripe_payment(
         if session.payment_status != "paid" and session.status != "complete":
             raise HTTPException(status_code=400, detail=f"Payment not completed: {session.payment_status}")
 
+        # Ownership check — the session must have been created for this company,
+        # otherwise anyone who learns a session_id could upgrade their own account for free.
+        if session.metadata.get("company_id") != str(company.id):
+            raise HTTPException(status_code=403, detail="This checkout session does not belong to your account.")
+
+        # Idempotency guard — a page refresh or duplicate confirm call must not double-record the payment.
+        already = db.query(Payment).filter(Payment.transaction_id == session_id).first()
+        if already:
+            return {
+                "message": f"Already activated — you are on the {plan.capitalize()} plan.",
+                "plan": plan,
+                "auto_renewal": True,
+            }
+
         plan_info = PLANS[plan]
         payment = Payment(
             company_id=company.id,
@@ -196,7 +210,7 @@ async def confirm_stripe_payment(
         db.commit()
         logger.info(f"Stripe payment confirmed: {session_id} — {company.name} → {plan}")
         return {
-            "message": f"✅ Subscription activated! You are now on the {plan.capitalize()} plan (auto-renews monthly).",
+            "message": f"Subscription activated! You are now on the {plan.capitalize()} plan (auto-renews monthly).",
             "plan": plan,
             "auto_renewal": True,
         }
@@ -231,6 +245,10 @@ async def stripe_webhook(
         company_id = subscription.metadata.get("company_id")
         plan = subscription.metadata.get("plan", "basic")
 
+        # Idempotency guard — Stripe retries webhook delivery, which must not double-charge the usage counters.
+        if db.query(Payment).filter(Payment.transaction_id == invoice["id"]).first():
+            return {"received": True}
+
         company = db.query(Company).filter(Company.id == company_id).first()
         if company:
             plan_info = PLANS.get(plan, PLANS["basic"])
@@ -255,10 +273,13 @@ async def stripe_webhook(
         company_id = subscription.metadata.get("company_id")
         company = db.query(Company).filter(Company.id == company_id).first()
         if company:
-            company.plan = "trial"
-            company.emails_limit = 100
+            # Downgrade to the perpetual Free plan, not "trial" — a paying customer's original
+            # 14-day trial window has almost certainly already elapsed, so setting plan="trial"
+            # would make trial_expired=True and lock them out entirely via the 402 auth gate.
+            company.plan = "free"
+            company.emails_limit = PLANS["free"]["emails_limit"]
             db.commit()
-            logger.info(f"Stripe subscription cancelled for {company.name} — downgraded to trial")
+            logger.info(f"Stripe subscription cancelled for {company.name} — downgraded to free")
 
     return {"received": True}
 
@@ -510,6 +531,21 @@ async def activate_paypal_subscription(
                 detail=f"PayPal subscription status: {status}. Expected ACTIVE or APPROVED."
             )
 
+        # Ownership check — the subscription's custom_id must match this company and plan,
+        # otherwise anyone who learns a subscription_id could activate it on their own account for free.
+        expected_custom_id = f"{company.id}|{req.plan}"
+        if data.get("custom_id") != expected_custom_id:
+            raise HTTPException(status_code=403, detail="This subscription does not belong to your account.")
+
+        # Idempotency guard — prevent double activation if this endpoint is called twice.
+        already = db.query(Payment).filter(Payment.transaction_id == req.subscription_id).first()
+        if already:
+            return {
+                "message": f"Already activated — you are on the {req.plan.capitalize()} plan.",
+                "plan": req.plan,
+                "auto_renewal": True,
+            }
+
         payment = Payment(
             company_id=company.id,
             amount=plan_info["price"],
@@ -526,7 +562,7 @@ async def activate_paypal_subscription(
 
         logger.info(f"PayPal subscription activated: {req.subscription_id} — {company.name} → {req.plan}")
         return {
-            "message": f"✅ Subscription activated! You are now on the {req.plan.capitalize()} plan (auto-renews monthly).",
+            "message": f"Subscription activated! You are now on the {req.plan.capitalize()} plan (auto-renews monthly).",
             "plan": req.plan,
             "auto_renewal": True,
         }
@@ -537,6 +573,34 @@ async def activate_paypal_subscription(
 
 
 # ─── PAYPAL WEBHOOK (Subscription Events) ────────────────────────────────────
+
+async def verify_paypal_webhook_signature(request: Request, payload: dict) -> bool:
+    """Verify a PayPal webhook actually came from PayPal (not a forged request)."""
+    if not settings.PAYPAL_WEBHOOK_ID:
+        return False
+    headers = request.headers
+    try:
+        token = await get_paypal_token()
+        base = PAYPAL_BASE.get(settings.PAYPAL_MODE, PAYPAL_BASE["sandbox"])
+        async with httpx.AsyncClient() as client:
+            r = await client.post(
+                f"{base}/v1/notifications/verify-webhook-signature",
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                json={
+                    "auth_algo": headers.get("paypal-auth-algo"),
+                    "cert_url": headers.get("paypal-cert-url"),
+                    "transmission_id": headers.get("paypal-transmission-id"),
+                    "transmission_sig": headers.get("paypal-transmission-sig"),
+                    "transmission_time": headers.get("paypal-transmission-time"),
+                    "webhook_id": settings.PAYPAL_WEBHOOK_ID,
+                    "webhook_event": payload,
+                },
+            )
+        return r.is_success and r.json().get("verification_status") == "SUCCESS"
+    except Exception as e:
+        logger.error(f"PayPal webhook signature verification failed: {e}")
+        return False
+
 
 @router.post("/paypal-webhook")
 async def paypal_webhook(
@@ -553,6 +617,14 @@ async def paypal_webhook(
     resource = payload.get("resource", {})
     logger.info(f"PayPal webhook received: {event_type}")
 
+    # Reject unverified webhooks outright — without this, anyone who can guess or
+    # observe a company_id could POST a fake event here and grant themselves a paid plan.
+    if not settings.PAYPAL_WEBHOOK_ID:
+        logger.warning("PAYPAL_WEBHOOK_ID not configured — ignoring webhook (cannot verify authenticity).")
+        return {"received": True}
+    if not await verify_paypal_webhook_signature(request, payload):
+        raise HTTPException(status_code=400, detail="PayPal webhook signature verification failed")
+
     # Auto-renewal payment completed
     if event_type in ("BILLING.SUBSCRIPTION.RENEWED", "PAYMENT.SALE.COMPLETED"):
         subscription_id = resource.get("billing_agreement_id") or resource.get("id")
@@ -564,6 +636,11 @@ async def paypal_webhook(
             company_id, plan = parts[0], parts[1]
 
         if company_id:
+            transaction_id = resource.get("id", subscription_id)
+            # Idempotency guard — PayPal retries webhook delivery, which must not double-count renewals.
+            if db.query(Payment).filter(Payment.transaction_id == transaction_id).first():
+                return {"received": True}
+
             company = db.query(Company).filter(Company.id == company_id).first()
             if company:
                 plan_info = PLANS.get(plan, PLANS["basic"])
@@ -578,7 +655,7 @@ async def paypal_webhook(
                     amount=amount,
                     currency="USD",
                     payment_method="paypal_subscription",
-                    transaction_id=resource.get("id", subscription_id),
+                    transaction_id=transaction_id,
                     plan=plan,
                     status="completed",
                 )
@@ -596,10 +673,13 @@ async def paypal_webhook(
         if company_id:
             company = db.query(Company).filter(Company.id == company_id).first()
             if company:
-                company.plan = "trial"
-                company.emails_limit = 100
+                # Downgrade to the perpetual Free plan, not "trial" — a paying customer's original
+                # 14-day trial window has almost certainly already elapsed, so setting plan="trial"
+                # would make trial_expired=True and lock them out entirely via the 402 auth gate.
+                company.plan = "free"
+                company.emails_limit = PLANS["free"]["emails_limit"]
                 db.commit()
-                logger.info(f"PayPal subscription cancelled — {company_id} downgraded to trial")
+                logger.info(f"PayPal subscription cancelled — {company_id} downgraded to free")
 
     return {"received": True}
 
@@ -714,6 +794,16 @@ async def capture_paypal_order(
                 raise HTTPException(status_code=502, detail=f"PayPal order lookup failed: {detail}")
             order_data = r_get.json()
 
+        # Ownership check — the order's custom_id must match this company and plan,
+        # otherwise anyone who learns an order_id could capture someone else's order onto their own account.
+        expected_custom_id = f"{company.id}|{req.plan}"
+        order_custom_id = next(
+            (pu.get("custom_id") for pu in order_data.get("purchase_units", []) if pu.get("custom_id")),
+            None,
+        )
+        if order_custom_id != expected_custom_id:
+            raise HTTPException(status_code=403, detail="This PayPal order does not belong to your account.")
+
         current_status = order_data.get("status")
         logger.info(f"PayPal order {req.order_id} status before capture: {current_status}")
 
@@ -751,7 +841,7 @@ async def capture_paypal_order(
         # Idempotency guard — prevent double activation
         already = db.query(Payment).filter(Payment.transaction_id == req.order_id).first()
         if already:
-            return {"message": f"✅ Already activated — you are on the {req.plan.capitalize()} plan.", "plan": req.plan}
+            return {"message": f"Already activated — you are on the {req.plan.capitalize()} plan.", "plan": req.plan}
 
         payment = Payment(
             company_id=company.id,
@@ -768,7 +858,7 @@ async def capture_paypal_order(
         db.commit()
         logger.info(f"PayPal payment recorded: {req.order_id} — {company.name} → {req.plan}")
         return {
-            "message": f"✅ Payment successful! You are now on the {req.plan.capitalize()} plan.",
+            "message": f"Payment successful! You are now on the {req.plan.capitalize()} plan.",
             "plan": req.plan,
         }
     except HTTPException:
