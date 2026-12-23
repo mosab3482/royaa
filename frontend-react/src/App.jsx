@@ -2,6 +2,9 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import Sidebar from './components/Sidebar';
 import Toast from './components/Toast';
+import { Icon, Loader } from './components/ui';
+import { NAV, initials } from './lib/shared';
+import { getToken, getCompany, api, logout } from './api';
 
 // ── Lazy-load all pages (loaded only when first visited) ──────────────────────
 const Dashboard     = lazy(() => import('./pages/Dashboard'));
@@ -13,52 +16,34 @@ const Notifications = lazy(() => import('./pages/Notifications'));
 const Landing       = lazy(() => import('./pages/Landing'));
 const Onboarding    = lazy(() => import('./pages/Onboarding'));
 const Admin         = lazy(() => import('./pages/Admin'));
-import { getToken, getCompany, api } from './api';
 
-const PAGE_NAMES = {
-  dashboard:     '📊 Dashboard',
-  inbox:         '📥 Inbox',
-  knowledge:     '📚 Knowledge Base',
-  settings:      '⚙️ Settings',
-  billing:       '💳 Billing',
-  notifications: '🔔 Notifications',
-};
-
-// ── Minimal full-screen loader shown while a lazy chunk loads ─────────────────
-function PageLoader() {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      minHeight: '100vh', background: '#0D0E21',
-    }}>
-      <div style={{
-        width: 40, height: 40, borderRadius: '50%',
-        border: '3px solid rgba(124,58,237,.2)',
-        borderTopColor: '#7C3AED',
-        animation: 'spin 0.7s linear infinite',
-      }} />
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
-  );
-}
+const PageLoader = () => <Loader full />;
 
 export default function App() {
   // ── Admin panel: if URL starts with /admin, render admin panel ──
   if (window.location.pathname.startsWith('/admin')) {
     return <Suspense fallback={<PageLoader />}><Admin /></Suspense>;
   }
+  return <MainApp />;
+}
 
+function MainApp() {
   const [page,          setPage]          = useState('dashboard');
-
   const [toast,         setToast]         = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [unread,        setUnread]        = useState(0);
   const [authed,        setAuthed]        = useState(false);
   const [needsOnboard,  setNeedsOnboard]  = useState(false);
   const [company,       setCompany]       = useState(null);
+  const [menuOpen,      setMenuOpen]      = useState(false);
 
   const showToast = useCallback((msg, type = 'success') => {
     setToast({ msg, type, key: Date.now() });
+  }, []);
+
+  const nav = useCallback((p) => {
+    setPage(p); setMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -78,8 +63,7 @@ export default function App() {
       setAuthed(true);
       if (needOnboard) { setNeedsOnboard(true); return; }
       handleRedirects(params);
-      startNotifications();
-      return;
+      return startNotifications();
     }
 
     const token = getToken();
@@ -92,7 +76,7 @@ export default function App() {
     if (!c?.onboarding_complete) { setNeedsOnboard(true); return; }
 
     handleRedirects(params);
-    startNotifications();
+    return startNotifications();
   }, []);
 
   function startNotifications() {
@@ -129,7 +113,7 @@ export default function App() {
     if (oauth) {
       history.replaceState(null, '', '/');
       if (oauth === 'success') {
-        showToast(`✅ ${params.get('provider')} connected! Email: ${params.get('email')}`, 'success');
+        showToast(`${params.get('provider')} connected! Email: ${params.get('email')}`, 'success');
         setPage('settings');
       } else {
         showToast('OAuth failed: ' + (params.get('reason') || 'unknown'), 'error');
@@ -167,11 +151,13 @@ export default function App() {
     setPage('dashboard');
   }
 
+  const toastEl = toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />;
+
   // ── Unauthenticated ──
   if (!authed) return (
     <Suspense fallback={<PageLoader />}>
       <Landing onLogin={handleLogin} />
-      {toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+      {toastEl}
     </Suspense>
   );
 
@@ -179,38 +165,34 @@ export default function App() {
   if (needsOnboard) return (
     <Suspense fallback={<PageLoader />}>
       <Onboarding company={company} onDone={handleOnboardingDone} />
-      {toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+      {toastEl}
     </Suspense>
   );
 
-  const pageProps = { showToast, onNav: setPage };
+  const pageProps = { showToast, onNav: nav, company };
+  const title = NAV.find(n => n[0] === page)?.[2] || 'Dashboard';
 
   return (
     <div className="app-shell">
-      <Sidebar page={page} onNav={setPage} />
+      <Sidebar page={page} onNav={nav} unread={unread} />
 
-      <div className="main">
-        {/* Topbar */}
-        <div className="topbar">
-          <div className="topbar-left">
-            <div className="topbar-logo" style={{ display:'flex', alignItems:'center', gap:'.45rem' }}>
-              <img src="/royaa_logo.png" alt="Royaa" style={{ width:28, height:28, borderRadius:7, objectFit:'cover' }} />
-              <span>Royaa</span>
-            </div>
-            <span className="mobile-page-name">{PAGE_NAMES[page] || 'Royaa'}</span>
+      <div className="app-main">
+        <header className="topbar">
+          <div>
+            <button className="mobile-menu" onClick={() => setMenuOpen(o => !o)} aria-label="Menu"><Icon name="menu" /></button>
+            <h2>{title}</h2>
           </div>
-          <div style={{ display:'flex', alignItems:'center', gap:'1rem' }}>
-            {company?.name && (
-              <span className="topbar-company">{company.name}</span>
-            )}
-            <div className="notif-btn" onClick={() => setPage('notifications')} title="Notifications">
-              🔔
-              {unread > 0 && <span className="notif-dot" />}
-            </div>
+          <div className="top-actions">
+            <span className="active-dot" />
+            <small>AI is active</small>
+            <button onClick={() => nav('notifications')} aria-label="Notifications">
+              <Icon name="bell" />{unread > 0 && <i />}
+            </button>
+            <span className="avatar">{initials(company?.name || 'Royaa')}</span>
           </div>
-        </div>
+        </header>
 
-        <Suspense fallback={<PageLoader />}>
+        <Suspense fallback={<Loader />}>
           {page === 'dashboard'     && <Dashboard     key="dashboard"     {...pageProps} />}
           {page === 'inbox'         && <Inbox         key="inbox"         {...pageProps} />}
           {page === 'knowledge'     && <Knowledge     key="knowledge"     {...pageProps} />}
@@ -220,7 +202,16 @@ export default function App() {
         </Suspense>
       </div>
 
-      {toast && <Toast key={toast.key} msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+      {menuOpen && (
+        <div className="mobile-sheet" onClick={() => setMenuOpen(false)}>
+          <div onClick={e => e.stopPropagation()}>
+            <button onClick={() => nav('notifications')}><Icon name="bell" size={18} /> Notifications {unread > 0 && `(${unread})`}</button>
+            <button onClick={logout}><Icon name="logout" size={18} /> Logout</button>
+          </div>
+        </div>
+      )}
+
+      {toastEl}
     </div>
   );
 }

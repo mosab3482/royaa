@@ -1,534 +1,196 @@
-// src/pages/Inbox.jsx
+// src/pages/Inbox.jsx — Email + WhatsApp inbox (Royaa redesign)
 import { useEffect, useState } from 'react';
-import { api, timeAgo, catClass, statusClass, statusLabel, confColor, getCompany } from '../api';
+import { api, timeAgo } from '../api';
+import { Icon, Status, Confidence, Loader } from '../components/ui';
+import { initials, senderName, LANG_LABEL } from '../lib/shared';
+import ReviewPanel from '../components/ReviewPanel';
 
-/* ── WhatsApp message drawer ──────────────────────────────────────────────── */
-function WaDrawer({ msgId, onClose, onRefresh, showToast }) {
-  const [msg,          setMsg]         = useState(null);
-  const [reply,        setReply]       = useState('');
-  const [sending,      setSending]     = useState(false);
-  const [regenerating, setRegenerating]= useState(false);
-  const [replyLang,    setReplyLang]   = useState('ar');
-  const company = getCompany();
-
-  useEffect(() => {
-    api('/whatsapp/messages/' + msgId).then(d => {
-      setMsg(d);
-      setReply(d.replies?.[d.replies.length - 1]?.reply_body || '');
-      setReplyLang(d.language || 'ar');
-    });
-  }, [msgId]);
-
-  async function regenerate() {
-    setRegenerating(true);
-    try {
-      const r = await api('/whatsapp/messages/' + msgId + '/regenerate', { method: 'POST', body: JSON.stringify({ language: replyLang }) });
-      setReply(r.reply_body || '');
-      showToast('Reply regenerated ✅', 'success');
-    } catch (e) { showToast('Regenerate failed: ' + e.message, 'error'); }
-    setRegenerating(false);
-  }
-
-  async function send() {
-    setSending(true);
-    try {
-      await api('/whatsapp/messages/' + msgId + '/reply', { method: 'PATCH', body: JSON.stringify({ reply_body: reply }) });
-      const r = await api('/whatsapp/messages/' + msgId + '/send', { method: 'POST' });
-      showToast(r.message || 'Sent via WhatsApp ✅', 'success');
-      onClose(); onRefresh();
-    } catch (e) { showToast('Send failed: ' + e.message, 'error'); setSending(false); }
-  }
-
-  async function escalate() {
-    try {
-      await api('/whatsapp/messages/' + msgId + '/escalate', { method: 'POST' });
-      showToast('Escalated to human agent.', 'success');
-      onClose(); onRefresh();
-    } catch (e) { showToast('Escalate failed: ' + e.message, 'error'); }
-  }
-
-  async function discard() {
-    if (!confirm('Delete this WhatsApp message?')) return;
-    try {
-      await api('/whatsapp/messages/' + msgId, { method: 'DELETE' });
-      showToast('Message deleted.', 'success');
-      onClose(); onRefresh();
-    } catch (e) { showToast('Delete failed: ' + e.message, 'error'); }
-  }
-
-  const langLabel = l => ({ ar: '🇸🇦 Arabic', en: '🇬🇧 English', fr: '🇫🇷 French' }[l] || l);
-
-  if (!msg) return (
-    <div className="drawer-overlay" onClick={onClose}>
-      <div className="drawer" onClick={e => e.stopPropagation()}>
-        <div style={{ padding: '2rem', color: 'var(--sub)' }}>Loading…</div>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="drawer-overlay" onClick={onClose}>
-      <div className="drawer" onClick={e => e.stopPropagation()}>
-        <div className="drawer-header">
-          <h3 style={{ fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-            <span style={{ background: '#25D366', borderRadius: 6, padding: '2px 6px', fontSize: '.75rem', color: '#fff', fontWeight: 700 }}>WhatsApp</span>
-            Message Review
-          </h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--sub)' }}>×</button>
-        </div>
-        <div className="drawer-body">
-          <div className="email-box">
-            <div className="email-meta">
-              <strong>From:</strong> +{msg.from_number}<br />
-              <strong>Received:</strong> {msg.received_at ? new Date(msg.received_at.endsWith('Z') ? msg.received_at : msg.received_at + 'Z').toLocaleString() : '—'}<br />
-              <div style={{ marginTop: '.5rem', display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
-                <span className="badge badge-gray">{msg.category}</span>
-                <span className="badge badge-gray">{langLabel(msg.language)}</span>
-                <span className={`badge badge-${statusClass(msg.status)}`}>{statusLabel(msg.status)}</span>
-              </div>
-            </div>
-            <div className="email-text">{msg.body}</div>
-          </div>
-
-          <label style={{ fontSize: '.85rem', fontWeight: 600, marginTop: '1rem', display: 'block' }}>
-            AI Confidence: <span style={{ color: confColor(msg.confidence) }}>{msg.confidence}%</span>
-          </label>
-          <div style={{ margin: '.5rem 0 1.2rem' }}>
-            <div className="conf-bar"><div style={{ width: msg.confidence + '%', background: confColor(msg.confidence) }} /></div>
-          </div>
-
-          <div style={{ marginBottom: '1rem' }}>
-            <label style={{ fontSize: '.85rem', fontWeight: 600, display: 'block', marginBottom: '.4rem' }}>🌍 Reply Language</label>
-            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-              {[{code:'ar',label:'🇸🇦 Arabic'},{code:'en',label:'🇬🇧 English'},{code:'fr',label:'🇫🇷 French'}].map(l => (
-                <button key={l.code} onClick={() => setReplyLang(l.code)} style={{ padding: '.35rem .9rem', borderRadius: 20, border: '2px solid ' + (replyLang===l.code?'var(--p)':'var(--border)'), background: replyLang===l.code?'var(--p)':'transparent', color: replyLang===l.code?'#fff':'var(--text)', cursor: 'pointer', fontSize: '.82rem', fontWeight: replyLang===l.code?700:400, transition: 'all .15s' }}>
-                  {l.label}
-                </button>
-              ))}
-              <button className="btn btn-outline" style={{ fontSize: '.82rem', padding: '.35rem .9rem' }} onClick={regenerate} disabled={regenerating}>
-                {regenerating ? '⏳ Generating…' : '🔄 Regenerate'}
-              </button>
-            </div>
-          </div>
-
-          <label style={{ fontSize: '.85rem', fontWeight: 600 }}>Generated Reply <span style={{ fontSize: '.75rem', color: 'var(--sub)', fontWeight: 400, marginLeft: '.5rem' }}>(edit before sending)</span></label>
-          <textarea className="form-control" rows={10} dir={replyLang==='ar'?'rtl':'ltr'} lang={replyLang}
-            style={{ marginTop: '.5rem', resize: 'vertical', fontFamily: replyLang==='ar'?"'Tajawal', Arial, sans-serif":'inherit', fontSize: replyLang==='ar'?'1rem':'inherit', lineHeight: replyLang==='ar'?'1.9':'1.6', textAlign: replyLang==='ar'?'right':'left' }}
-            value={reply} onChange={e => setReply(e.target.value)} />
-        </div>
-
-        <div className="drawer-footer">
-          <button className="btn btn-danger" onClick={discard}>Delete</button>
-          <button className="btn btn-outline" onClick={escalate}>Escalate to Human</button>
-          <button className="btn btn-primary" style={{ marginLeft: 'auto', background: 'linear-gradient(135deg,#25D366,#128C7E)' }} onClick={send} disabled={sending || !reply.trim()}>
-            {sending ? '⏳ Sending…' : '💬 Send via WhatsApp'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ── Email drawer (unchanged) ─────────────────────────────────────────────── */
-function EmailDrawer({ emailId, onClose, onRefresh, showToast }) {
-  const [email, setEmail] = useState(null);
-  const [reply, setReply] = useState('');
-  const [sending, setSending] = useState(false);
-  const [regenerating, setRegenerating] = useState(false);
-  const [replyLang, setReplyLang] = useState('');
-  const company = getCompany();
-  const companyDefaultLang = company?.default_language || 'ar';
-
-  useEffect(() => {
-    api('/emails/' + emailId).then(d => {
-      setEmail(d);
-      const last = d.replies?.[d.replies.length - 1];
-      setReply(last?.reply_body || '');
-      const preferredLang = companyDefaultLang && ['ar', 'fr', 'en'].includes(companyDefaultLang)
-        ? companyDefaultLang : (d.language || 'ar');
-      setReplyLang(preferredLang);
-    });
-  }, [emailId]);
-
-  async function regenerateReply() {
-    if (!email) return;
-    setRegenerating(true);
-    try {
-      const r = await api('/emails/' + emailId + '/regenerate', { method: 'POST', body: JSON.stringify({ language: replyLang }) });
-      setReply(r.reply_body || '');
-      showToast('Reply regenerated in ' + langLabel(replyLang), 'success');
-    } catch (e) { showToast('Regenerate failed: ' + e.message, 'error'); }
-    setRegenerating(false);
-  }
-
-  async function send() {
-    setSending(true);
-    try {
-      await api('/emails/' + emailId + '/reply', { method: 'PATCH', body: JSON.stringify({ reply_body: reply }) });
-      const r = await api('/emails/' + emailId + '/send', { method: 'POST' });
-      showToast(r.message || 'Sent successfully!', 'success');
-      onClose(); onRefresh();
-    } catch (e) { showToast('Send failed: ' + e.message, 'error'); setSending(false); }
-  }
-
-  async function escalate() {
-    try {
-      await api('/emails/' + emailId + '/escalate', { method: 'POST' });
-      showToast('Escalated to human agent.', 'success');
-      onClose(); onRefresh();
-    } catch (e) { showToast('Escalate failed: ' + e.message, 'error'); }
-  }
-
-  async function discard() {
-    if (!confirm('Delete this email? This action cannot be undone.')) return;
-    try {
-      await api('/emails/' + emailId, { method: 'DELETE' });
-      showToast('Email deleted.', 'success');
-      onClose(); onRefresh();
-    } catch (e) { showToast('Delete failed: ' + e.message, 'error'); }
-  }
-
-  function langLabel(l) { return { ar: '🇸🇦 Arabic', fr: '🇫🇷 French', en: '🇬🇧 English' }[l] || l; }
-
-  if (!email) return (
-    <div className="drawer-overlay" onClick={onClose}>
-      <div className="drawer" onClick={e => e.stopPropagation()}>
-        <div style={{ padding: '2rem', color: 'var(--sub)' }}>Loading…</div>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="drawer-overlay" onClick={onClose}>
-      <div className="drawer" onClick={e => e.stopPropagation()}>
-        <div className="drawer-header">
-          <h3 style={{ fontSize: '1.05rem' }}>Email Review</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--sub)' }}>×</button>
-        </div>
-        <div className="drawer-body">
-          <div className="email-box">
-            <div className="email-meta">
-              <strong>From:</strong> {email.sender}<br />
-              <strong>Subject:</strong> {email.subject}<br />
-              <strong>Received:</strong> {email.received_at ? new Date(email.received_at.endsWith('Z') ? email.received_at : email.received_at + 'Z').toLocaleString() : '—'}<br />
-              <div style={{ marginTop: '.5rem', display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
-                <span className="badge badge-gray">{email.category}</span>
-                <span className="badge badge-gray">{langLabel(email.language)}</span>
-                <span className={`badge badge-${statusClass(email.status)}`}>{statusLabel(email.status)}</span>
-              </div>
-            </div>
-            <div className="email-text">{email.body}</div>
-          </div>
-
-          <label style={{ fontSize: '.85rem', fontWeight: 600, marginTop: '1rem', display: 'block' }}>
-            AI Confidence: <span style={{ color: confColor(email.confidence) }}>{email.confidence}%</span>
-          </label>
-          <div style={{ margin: '.5rem 0 1.2rem' }}>
-            <div className="conf-bar"><div style={{ width: email.confidence + '%', background: confColor(email.confidence) }} /></div>
-          </div>
-
-          {email.status !== 'ignored' && (
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ fontSize: '.85rem', fontWeight: 600, display: 'block', marginBottom: '.4rem' }}>
-                🌍 Reply Language <span style={{ fontSize: '.75rem', color: 'var(--sub)', fontWeight: 400, marginLeft: '.5rem' }}>(overrides auto-detection for this reply)</span>
-              </label>
-              <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                {[{code:'ar',label:'🇸🇦 Arabic'},{code:'en',label:'🇬🇧 English'},{code:'fr',label:'🇫🇷 French'}].map(l => (
-                  <button key={l.code} onClick={() => setReplyLang(l.code)} style={{ padding: '.35rem .9rem', borderRadius: 20, border: '2px solid ' + (replyLang===l.code?'var(--p)':'var(--border)'), background: replyLang===l.code?'var(--p)':'transparent', color: replyLang===l.code?'#fff':'var(--text)', cursor: 'pointer', fontSize: '.82rem', fontWeight: replyLang===l.code?700:400, transition: 'all .15s' }}>
-                    {l.label}
-                  </button>
-                ))}
-                <button className="btn btn-outline" style={{ fontSize: '.82rem', padding: '.35rem .9rem' }} onClick={regenerateReply} disabled={regenerating} title="Regenerate the AI reply in the selected language">
-                  {regenerating ? '⏳ Generating…' : '🔄 Regenerate Reply'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          <label style={{ fontSize: '.85rem', fontWeight: 600 }}>Generated Reply <span style={{ fontSize: '.75rem', color: 'var(--sub)', fontWeight: 400, marginLeft: '.5rem' }}>(edit before sending)</span></label>
-          <textarea className="form-control" rows={10} dir={replyLang==='ar'?'rtl':'ltr'} lang={replyLang}
-            style={{ marginTop: '.5rem', resize: 'vertical', fontFamily: replyLang==='ar'?"'Tajawal', Arial, sans-serif":'inherit', fontSize: replyLang==='ar'?'1rem':'inherit', lineHeight: replyLang==='ar'?'1.9':'1.6', textAlign: replyLang==='ar'?'right':'left' }}
-            value={reply} onChange={e => setReply(e.target.value)} />
-        </div>
-
-        <div className="drawer-footer">
-          <button className="btn btn-danger" onClick={discard}>Delete</button>
-          {email.status !== 'ignored' && (
-            <>
-              <button className="btn btn-outline" onClick={escalate}>Escalate to Human</button>
-              <button className="btn btn-primary" style={{ marginLeft: 'auto' }} onClick={send} disabled={sending || !reply.trim()}>
-                {sending ? '⏳ Sending…' : '✉️ Send Reply'}
-              </button>
-            </>
-          )}
-          {email.status === 'ignored' && (
-            <span style={{ marginLeft: 'auto', fontSize: '.8rem', color: 'var(--sub)', fontStyle: 'italic' }}>
-              🤖 Automated sender — no reply needed
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ── Main Inbox page ──────────────────────────────────────────────────────── */
-/* ── Quick Reply Popover ─────────────────────────────────────────────────── */
-function QuickReplyPopover({ emailId, onClose, onRefresh, showToast }) {
+function QuickReply({ emailId, onClose, onRefresh, showToast }) {
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    api('/emails/' + emailId).then(d => {
-      const last = d.replies?.[d.replies.length - 1];
-      setReply(last?.reply_body || '');
-    });
+    api('/emails/' + emailId).then(d => setReply(d.replies?.[d.replies.length - 1]?.reply_body || '')).catch(() => {});
   }, [emailId]);
 
   async function send() {
-    if (!reply.trim()) return;
     setSending(true);
     try {
       await api('/emails/' + emailId + '/reply', { method: 'PATCH', body: JSON.stringify({ reply_body: reply }) });
       await api('/emails/' + emailId + '/send', { method: 'POST' });
-      showToast('Reply sent ✅', 'success');
+      showToast('Reply sent successfully', 'success');
       onClose(); onRefresh();
     } catch (e) { showToast('Send failed: ' + e.message, 'error'); setSending(false); }
   }
 
   return (
-    <div style={{ position:'fixed', inset:0, zIndex:200, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,.5)' }} onClick={onClose}>
-      <div style={{ background:'var(--card)', border:'1px solid var(--border)', borderRadius:16, padding:'1.5rem', width:480, maxWidth:'95vw', boxShadow:'0 20px 60px rgba(0,0,0,.4)' }} onClick={e => e.stopPropagation()}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'1rem' }}>
-          <h3 style={{ margin:0, fontSize:'.95rem', fontWeight:700 }}>⚡ Quick Reply</h3>
-          <button onClick={onClose} style={{ background:'none', border:'none', fontSize:'1.3rem', cursor:'pointer', color:'var(--sub)' }}>×</button>
-        </div>
-        <textarea className="form-control" rows={6} value={reply} onChange={e => setReply(e.target.value)}
-          placeholder="Type your reply…" style={{ marginBottom:'1rem', resize:'vertical' }} autoFocus />
-        <div style={{ display:'flex', gap:'.6rem', justifyContent:'flex-end' }}>
-          <button className="btn btn-outline" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={send} disabled={sending || !reply.trim()}>
-            {sending ? '⏳ Sending…' : '✉️ Send Reply'}
-          </button>
-        </div>
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" style={{ maxWidth: 520 }} onClick={e => e.stopPropagation()}>
+        <header><h3>Quick reply</h3><button onClick={onClose} aria-label="Close"><Icon name="x" size={16} /></button></header>
+        <div className="modal-body"><textarea value={reply} onChange={e => setReply(e.target.value)} placeholder="Type your reply…" autoFocus /></div>
+        <footer>
+          <button className="btn soft" onClick={onClose}>Cancel</button>
+          <button className="btn primary" onClick={send} disabled={sending || !reply.trim()}>{sending ? 'Sending…' : <>Send reply <Icon name="send" size={15} /></>}</button>
+        </footer>
       </div>
     </div>
   );
 }
 
-export default function Inbox({ showToast }) {
-  const [tab,            setTab]           = useState('email');   // 'email' | 'whatsapp'
-  const [emails,         setEmails]        = useState([]);
-  const [waMessages,     setWaMessages]    = useState([]);
-  const [page,           setPage]          = useState(1);
-  const [pages,          setPages]         = useState(1);
-  const [total,          setTotal]         = useState(0);
-  const [status,         setStatus]        = useState('');
-  const [search,         setSearch]        = useState('');
-  const [drawerEmailId,  setDrawerEmailId] = useState(null);
-  const [drawerWaId,     setDrawerWaId]    = useState(null);
-  const [loading,        setLoading]       = useState(false);
-  const [selected,       setSelected]      = useState(new Set());  // bulk select
-  const [quickReplyId,   setQuickReplyId]  = useState(null);
-  const [bulkLoading,    setBulkLoading]   = useState(false);
+function pageList(page, pages) {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  const set = new Set([1, 2, page - 1, page, page + 1, pages - 1, pages].filter(p => p >= 1 && p <= pages));
+  const arr = [...set].sort((a, b) => a - b);
+  const out = [];
+  arr.forEach((p, i) => { if (i && p - arr[i - 1] > 1) out.push('…' + p); out.push(p); });
+  return out;
+}
 
-  async function loadEmails(p = page) {
+export default function Inbox({ showToast, onNav }) {
+  const [tab,       setTab]       = useState('email');
+  const [rows,      setRows]      = useState([]);
+  const [page,      setPage]      = useState(1);
+  const [pages,     setPages]     = useState(1);
+  const [total,     setTotal]     = useState(0);
+  const [counts,    setCounts]    = useState({ email: null, whatsapp: null });
+  const [status,    setStatus]    = useState('');
+  const [search,    setSearch]    = useState('');
+  const [loading,   setLoading]   = useState(false);
+  const [review,    setReview]    = useState(null);     // { kind, id }
+  const [quickId,   setQuickId]   = useState(null);
+  const [selected,  setSelected]  = useState(new Set());
+  const [bulkBusy,  setBulkBusy]  = useState(false);
+
+  async function load(p = page, t = tab, st = status, q = search) {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: p, ...(status ? { status } : {}), ...(search ? { search } : {}) });
-      const d = await api('/emails?' + params);
-      setEmails(d.emails); setPages(d.pages); setTotal(d.total); setPage(p);
-    } catch (e) { showToast('Failed to load emails: ' + e.message, 'error'); }
+      const params = new URLSearchParams({ page: p, ...(st ? { status: st } : {}), ...(q ? { search: q } : {}) });
+      const d = await api((t === 'email' ? '/emails?' : '/whatsapp/messages?') + params);
+      setRows((t === 'email' ? d.emails : d.messages) || []);
+      setPages(d.pages || 1); setTotal(d.total || 0); setPage(p);
+      if (!st && !q) setCounts(c => ({ ...c, [t]: d.total || 0 }));
+      setSelected(new Set());
+    } catch (e) { showToast('Failed to load messages: ' + e.message, 'error'); }
     setLoading(false);
   }
 
-  async function loadWaMessages(p = page) {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ page: p, ...(status ? { status } : {}), ...(search ? { search } : {}) });
-      const d = await api('/whatsapp/messages?' + params);
-      setWaMessages(d.messages); setPages(d.pages); setTotal(d.total); setPage(p);
-    } catch (e) { showToast('Failed to load WhatsApp messages: ' + e.message, 'error'); }
-    setLoading(false);
+  useEffect(() => { setStatus(''); setSearch(''); load(1, tab, '', ''); }, [tab]);
+
+  const isEmail = tab === 'email';
+  const refresh = () => load(page);
+
+  async function bulkDelete() {
+    if (!confirm(`Delete ${selected.size} emails? This cannot be undone.`)) return;
+    setBulkBusy(true);
+    let n = 0;
+    for (const id of selected) { try { await api('/emails/' + id, { method: 'DELETE' }); n++; } catch { /* keep going */ } }
+    setBulkBusy(false);
+    showToast(`${n} email${n === 1 ? '' : 's'} deleted.`, 'success');
+    load(page);
   }
 
-  useEffect(() => {
-    setPage(1); setStatus(''); setSearch('');
-    if (tab === 'email') loadEmails(1);
-    else loadWaMessages(1);
-  }, [tab]);
-
-  useEffect(() => {
-    if (tab === 'email') loadEmails(1);
-    else loadWaMessages(1);
-  }, [status]);
-
-  const load = (p) => tab === 'email' ? loadEmails(p) : loadWaMessages(p);
-
-  const TAB_BTN = (id, label) => (
-    <button onClick={() => setTab(id)} style={{ padding: '.5rem 1.2rem', borderRadius: 9, border: '1.5px solid ' + (tab===id?'var(--p)':'var(--border)'), background: tab===id?'var(--p)':'transparent', color: tab===id?'#fff':'var(--sub)', fontWeight: 700, fontSize: '.85rem', cursor: 'pointer', transition: 'all .15s', fontFamily: 'inherit' }}>
-      {label}
-    </button>
-  );
+  const toggle = (id, on) => { const s = new Set(selected); on ? s.add(id) : s.delete(id); setSelected(s); };
 
   return (
-    <div className="page-content">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <h2 className="page-title" style={{ margin: 0 }}>
-            Inbox
-            {total > 0 && <span style={{ fontSize: '.75rem', fontWeight: 400, color: 'var(--sub)', marginLeft: '.6rem' }}>({total})</span>}
-          </h2>
-          <div style={{ display: 'flex', gap: '.5rem' }}>
-            {TAB_BTN('email',     '✉️ Email')}
-            {TAB_BTN('whatsapp',  '💬 WhatsApp')}
-          </div>
+    <main className="page inbox-page">
+      <div className="page-title">
+        <div><h1>Inbox</h1><p>{total.toLocaleString()} {isEmail ? 'conversations' : 'WhatsApp messages'}{status || search ? ' matching your filters' : ''}</p></div>
+        <button className="btn soft" onClick={refresh} disabled={loading}><span className="refresh">↻</span> {loading ? 'Refreshing…' : 'Refresh'}</button>
+      </div>
+
+      <div className="inbox-toolbar">
+        <div className="channel-tabs">
+          <button className={isEmail ? 'active' : ''} onClick={() => setTab('email')}><Icon name="inbox" size={17} /> Email {counts.email !== null && <b>{counts.email}</b>}</button>
+          <button className={!isEmail ? 'active' : ''} onClick={() => setTab('whatsapp')}><Icon name="whatsapp" size={17} /> WhatsApp {counts.whatsapp !== null && <b>{counts.whatsapp}</b>}</button>
         </div>
-        <div style={{ display: 'flex', gap: '.6rem' }}>
-          <input className="form-control" style={{ width: 180 }} placeholder={tab === 'email' ? 'Search emails…' : 'Search messages…'} value={search}
-            onChange={e => setSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && load(1)} />
-          <select className="form-control" style={{ width: 160 }} value={status} onChange={e => setStatus(e.target.value)}>
-            <option value="">All Status</option>
+        <form className="filters" onSubmit={e => { e.preventDefault(); load(1); }}>
+          <label><Icon name="search" size={18} /><input placeholder="Search conversations…" value={search} onChange={e => setSearch(e.target.value)} /></label>
+          <select value={status} onChange={e => { setStatus(e.target.value); load(1, tab, e.target.value); }}>
+            <option value="">All statuses</option>
             <option value="pending_review">Needs Review</option>
             <option value="auto_replied">Auto Replied</option>
             <option value="sent">Sent</option>
             <option value="escalated">Escalated</option>
             <option value="failed">Failed</option>
-            {tab === 'email' && <option value="ignored">Ignored (Auto)</option>}
+            {isEmail && <option value="ignored">Ignored</option>}
           </select>
-          <button className="btn btn-outline" onClick={() => load(1)} disabled={loading}>{loading ? '…' : '🔄'}</button>
-        </div>
+        </form>
       </div>
 
-      {/* ── Email table ── */}
-      {tab === 'email' && (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          {/* Bulk Actions Bar */}
-          {selected.size > 0 && (
-            <div style={{ display:'flex', alignItems:'center', gap:'1rem', padding:'.75rem 1rem', background:'rgba(79,70,229,.08)', borderBottom:'1px solid rgba(79,70,229,.2)' }}>
-              <span style={{ fontSize:'.85rem', fontWeight:700, color:'var(--p)' }}>{selected.size} selected</span>
-              <button className="btn btn-outline" style={{ fontSize:'.8rem', padding:'.3rem .8rem' }}
-                disabled={bulkLoading}
-                onClick={async () => {
-                  if (!confirm(`Delete ${selected.size} emails?`)) return;
-                  setBulkLoading(true);
-                  for (const id of selected) {
-                    try { await api('/emails/' + id, { method:'DELETE' }); } catch {}
-                  }
-                  setSelected(new Set());
-                  setBulkLoading(false);
-                  showToast(`${selected.size} emails deleted.`, 'success');
-                  loadEmails(page);
-                }}>
-                {bulkLoading ? '⏳' : '🗑️ Delete Selected'}
-              </button>
-              <button className="btn btn-outline" style={{ fontSize:'.8rem', padding:'.3rem .8rem' }}
-                onClick={() => setSelected(new Set())}>
-                ✕ Clear
-              </button>
+      {!loading && rows.length === 0 && !status && !search ? (
+        <div className="empty-state">
+          <span><Icon name={isEmail ? 'inbox' : 'whatsapp'} size={30} /></span>
+          <h3>{isEmail ? 'No emails yet' : 'Connect WhatsApp to Royaa'}</h3>
+          <p>{isEmail ? 'Connect your inbox in Settings and new messages will appear here.' : 'Reply to every customer from the same calm workspace.'}</p>
+          <button className="btn primary" onClick={() => onNav('settings')}>{isEmail ? 'Connect your inbox' : 'Connect WhatsApp'}</button>
+        </div>
+      ) : (
+        <div className="message-table card">
+          {isEmail && selected.size > 0 && (
+            <div className="bulk-bar">
+              {selected.size} selected
+              <button className="btn danger-soft" onClick={bulkDelete} disabled={bulkBusy}><Icon name="trash" size={13} /> {bulkBusy ? 'Deleting…' : 'Delete selected'}</button>
+              <button className="btn soft" onClick={() => setSelected(new Set())}>Clear</button>
             </div>
           )}
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead><tr>
-                <th style={{ width:36 }}>
-                  <input type="checkbox"
-                    checked={emails.length > 0 && selected.size === emails.length}
-                    onChange={e => setSelected(e.target.checked ? new Set(emails.map(x => x.id)) : new Set())}
-                    onClick={e => e.stopPropagation()}
-                  />
-                </th>
-                <th>Sender</th><th>Subject</th><th>Category</th><th>Lang</th><th>Status</th><th>Conf</th><th>Time</th><th>Action</th>
-              </tr></thead>
-              <tbody>
-                {loading ? <tr><td colSpan={9} style={{ textAlign:'center', padding:'2.5rem', color:'var(--sub)' }}>Loading…</td></tr>
-                  : emails.length === 0 ? <tr><td colSpan={9} style={{ textAlign:'center', padding:'2.5rem', color:'var(--sub)' }}>No emails found.</td></tr>
-                  : emails.map(e => (
-                    <tr key={e.id} style={{ cursor:'pointer', background: selected.has(e.id) ? 'rgba(79,70,229,.06)' : 'transparent' }}>
-                      <td onClick={ev => ev.stopPropagation()}>
-                        <input type="checkbox" checked={selected.has(e.id)}
-                          onChange={ev => {
-                            const s = new Set(selected);
-                            ev.target.checked ? s.add(e.id) : s.delete(e.id);
-                            setSelected(s);
-                          }} />
-                      </td>
-                      <td style={{ maxWidth:200 }} onClick={() => setDrawerEmailId(e.id)}>
-                        <span title={e.sender} style={{ display:'block', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', fontWeight:600 }}>{e.sender}</span>
-                      </td>
-                      <td style={{ color:'var(--sub)', maxWidth:200, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} onClick={() => setDrawerEmailId(e.id)}>{e.subject || '(no subject)'}</td>
-                      <td onClick={() => setDrawerEmailId(e.id)}><span className={`badge badge-${catClass(e.category)}`}>{e.category}</span></td>
-                      <td onClick={() => setDrawerEmailId(e.id)}>{e.language==='ar'?'🇸🇦':e.language==='fr'?'🇫🇷':'🇬🇧'}</td>
-                      <td onClick={() => setDrawerEmailId(e.id)}><span className={`badge badge-${statusClass(e.status)}`}>{statusLabel(e.status)}</span></td>
-                      <td style={{ color: confColor(e.confidence) }} onClick={() => setDrawerEmailId(e.id)}>{e.confidence}%</td>
-                      <td style={{ color:'var(--sub)', whiteSpace:'nowrap' }} onClick={() => setDrawerEmailId(e.id)}>{timeAgo(e.received_at)}</td>
-                      <td onClick={ev => ev.stopPropagation()}>
-                        {e.status !== 'ignored' && (
-                          <button
-                            title="Quick Reply"
-                            onClick={() => setQuickReplyId(e.id)}
-                            style={{ background:'rgba(79,70,229,.12)', border:'1px solid rgba(79,70,229,.25)', color:'var(--p)', borderRadius:7, padding:'.25rem .6rem', fontSize:'.75rem', cursor:'pointer', fontWeight:700, whiteSpace:'nowrap' }}>
-                            ⚡ Reply
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ padding:'.9rem 1rem', display:'flex', justifyContent:'space-between', alignItems:'center', borderTop:'1px solid var(--border)' }}>
-            <span style={{ fontSize:'.84rem', color:'var(--sub)' }}>Page {page} of {pages} ({total} emails)</span>
-            <div style={{ display:'flex', gap:'.5rem' }}>
-              <button className="btn btn-outline" onClick={() => load(Math.max(1, page-1))} disabled={page<=1||loading}>Prev</button>
-              <button className="btn btn-outline" onClick={() => load(Math.min(pages, page+1))} disabled={page>=pages||loading}>Next</button>
+
+          {isEmail ? (
+            <div className="table-head">
+              <span><input type="checkbox" aria-label="Select all" checked={rows.length > 0 && selected.size === rows.length} onChange={e => setSelected(e.target.checked ? new Set(rows.map(r => r.id)) : new Set())} /></span>
+              <span>Sender & subject</span><span>Category</span><span>Language</span><span>Status</span><span>Confidence</span><span>Received</span><span />
+            </div>
+          ) : (
+            <div className="table-head wa"><span>From & message</span><span>Category</span><span>Language</span><span>Status</span><span>Confidence</span><span>Received</span><span /></div>
+          )}
+
+          {loading ? <Loader /> : rows.length === 0 ? (
+            <div className="muted-empty"><Icon name="search" size={26} /><b>No messages found</b>Try a different search or status filter.</div>
+          ) : rows.map((m, i) => {
+            const name = isEmail ? senderName(m.sender) : '+' + m.from_number;
+            const open = () => setReview({ kind: tab, id: m.id });
+            return isEmail ? (
+              <div className="table-row" role="button" tabIndex={0} key={m.id} onClick={open} onKeyDown={e => e.key === 'Enter' && open()}>
+                <span onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${name}`} checked={selected.has(m.id)} onChange={e => toggle(m.id, e.target.checked)} /></span>
+                <span className="sender"><i className={`sender-avatar a${i % 5}`}>{initials(name)}</i><p><b title={m.sender}>{name}</b><small>{m.subject || '(no subject)'}</small></p></span>
+                <span><em className="category">{m.category || '—'}</em></span>
+                <span>{LANG_LABEL[m.language] || m.language || '—'}</span>
+                <span><Status code={m.status} /></span>
+                <span><Confidence n={m.confidence} /></span>
+                <span>{timeAgo(m.received_at)}</span>
+                <span onClick={e => e.stopPropagation()}>
+                  {m.status !== 'ignored'
+                    ? <button className="quick" onClick={() => setQuickId(m.id)} title="Quick reply" aria-label="Quick reply"><Icon name="send" size={11} /></button>
+                    : <Icon name="chevron" size={16} />}
+                </span>
+              </div>
+            ) : (
+              <div className="table-row wa" role="button" tabIndex={0} key={m.id} onClick={open} onKeyDown={e => e.key === 'Enter' && open()}>
+                <span className="sender"><i className={`sender-avatar a${i % 5}`}><Icon name="whatsapp" size={14} /></i><p><b>{name}</b><small>{m.body}</small></p></span>
+                <span><em className="category">{m.category || '—'}</em></span>
+                <span>{LANG_LABEL[m.language] || m.language || '—'}</span>
+                <span><Status code={m.status} /></span>
+                <span><Confidence n={m.confidence} /></span>
+                <span>{timeAgo(m.received_at)}</span>
+                <span><Icon name="chevron" size={16} /></span>
+              </div>
+            );
+          })}
+
+          <div className="pagination">
+            <small>Page {page} of {pages} · {total.toLocaleString()} total</small>
+            <div>
+              <button disabled={page <= 1 || loading} onClick={() => load(page - 1)} aria-label="Previous page">←</button>
+              {pageList(page, pages).map(p => typeof p === 'number'
+                ? <button key={p} className={p === page ? 'active' : ''} onClick={() => load(p)} disabled={loading}>{p}</button>
+                : <button key={p} disabled>…</button>)}
+              <button disabled={page >= pages || loading} onClick={() => load(page + 1)} aria-label="Next page">→</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── WhatsApp table ── */}
-      {tab === 'whatsapp' && (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div className="tbl-wrap">
-            <table className="tbl">
-              <thead><tr><th>From Number</th><th>Message</th><th>Category</th><th>Lang</th><th>Status</th><th>Conf</th><th>Time</th></tr></thead>
-              <tbody>
-                {loading ? <tr><td colSpan={7} style={{ textAlign:'center', padding:'2.5rem', color:'var(--sub)' }}>Loading…</td></tr>
-                  : waMessages.length === 0 ? (
-                    <tr><td colSpan={7} style={{ textAlign:'center', padding:'3rem', color:'var(--sub)' }}>
-                      <div style={{ fontSize:'2rem', marginBottom:'.5rem' }}>💬</div>
-                      No WhatsApp messages yet.<br />
-                      <span style={{ fontSize:'.8rem' }}>Connect WhatsApp in Settings to start receiving messages.</span>
-                    </td></tr>
-                  ) : waMessages.map(m => (
-                    <tr key={m.id} onClick={() => setDrawerWaId(m.id)} style={{ cursor: 'pointer' }}>
-                      <td style={{ fontWeight:600 }}>+{m.from_number}</td>
-                      <td style={{ color:'var(--sub)', maxWidth:220, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{m.body}</td>
-                      <td><span className={`badge badge-${catClass(m.category)}`}>{m.category}</span></td>
-                      <td>{m.language==='ar'?'🇸🇦':m.language==='fr'?'🇫🇷':'🇬🇧'}</td>
-                      <td><span className={`badge badge-${statusClass(m.status)}`}>{statusLabel(m.status)}</span></td>
-                      <td style={{ color: confColor(m.confidence) }}>{m.confidence}%</td>
-                      <td style={{ color:'var(--sub)', whiteSpace:'nowrap' }}>{timeAgo(m.received_at)}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ padding:'.9rem 1rem', display:'flex', justifyContent:'space-between', alignItems:'center', borderTop:'1px solid var(--border)' }}>
-            <span style={{ fontSize:'.84rem', color:'var(--sub)' }}>Page {page} of {pages} ({total} messages)</span>
-            <div style={{ display:'flex', gap:'.5rem' }}>
-              <button className="btn btn-outline" onClick={() => load(Math.max(1, page-1))} disabled={page<=1||loading}>Prev</button>
-              <button className="btn btn-outline" onClick={() => load(Math.min(pages, page+1))} disabled={page>=pages||loading}>Next</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {drawerEmailId && <EmailDrawer emailId={drawerEmailId} onClose={() => setDrawerEmailId(null)} onRefresh={() => loadEmails(page)} showToast={showToast} />}
-      {drawerWaId    && <WaDrawer   msgId={drawerWaId}    onClose={() => setDrawerWaId(null)}    onRefresh={() => loadWaMessages(page)} showToast={showToast} />}
-      {quickReplyId  && <QuickReplyPopover emailId={quickReplyId} onClose={() => setQuickReplyId(null)} onRefresh={() => loadEmails(page)} showToast={showToast} />}
-    </div>
+      {review && <ReviewPanel kind={review.kind} id={review.id} onClose={() => setReview(null)} onRefresh={refresh} showToast={showToast} />}
+      {quickId && <QuickReply emailId={quickId} onClose={() => setQuickId(null)} onRefresh={refresh} showToast={showToast} />}
+    </main>
   );
 }
-

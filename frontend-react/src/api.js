@@ -18,8 +18,22 @@ export async function api(path, opts = {}) {
   if (res.status === 401) { logout(); throw new Error('unauthorized'); }
   if (res.status === 402) throw new Error('trial_expired');
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || data.message || `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(errorText(data.detail) || data.message || `HTTP ${res.status}`);
   return data;
+}
+
+// FastAPI validation errors arrive as [{ loc, msg, ... }] — turn them into readable text.
+function errorText(detail) {
+  if (!detail) return '';
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail.map(d => {
+      const field = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : '';
+      const msg = String(d.msg || '').replace(/^Value error,\s*/i, '');
+      return field && field !== 'body' ? `${field}: ${msg}` : msg;
+    }).join(' · ');
+  }
+  return detail.message || detail.msg || JSON.stringify(detail);
 }
 
 export async function uploadFile(path, formData) {
@@ -30,7 +44,7 @@ export async function uploadFile(path, formData) {
   });
   if (!res.ok) {
     const d = await res.json();
-    throw new Error(d.detail || 'Upload failed');
+    throw new Error(errorText(d.detail) || 'Upload failed');
   }
   return res.json();
 }
