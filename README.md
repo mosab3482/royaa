@@ -1,235 +1,317 @@
 <div align="center">
 
-# 📬 Royaa — AI Email Auto-Responder (MailAI SaaS)
+<img src="branding/royaa-icon.svg" alt="Royaa" width="88" height="88">
 
-**A multi-tenant SaaS that reads a company's inbox, drafts replies with an LLM grounded in the company's own documents, and sends them automatically or routes them to a human — based on confidence.**
+# Royaa
 
+**AI customer replies for email, WhatsApp, Messenger and Instagram, written from your own knowledge base.**
+
+<p dir="rtl">ردود ذكية على عملائك في البريد وواتساب وماسنجر وإنستغرام، بالعربية والإنجليزية والفرنسية.</p>
+
+[![CI](https://github.com/mosab3482/royaa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mosab3482/royaa/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Python](https://img.shields.io/badge/Python_3-3776AB?logo=python&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
-![React](https://img.shields.io/badge/React_19-61DAFB?logo=react&logoColor=black)
-![Groq](https://img.shields.io/badge/Groq_LLaMA_3.3-F55036)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Stripe](https://img.shields.io/badge/Stripe-635BFF?logo=stripe&logoColor=white)
 ![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
+[Features](#features) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Configuration](#configuration) · [Going live](#going-live) · [API](#api-overview)
 
-[![CI](https://github.com/mosab3482/mailai-saas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mosab3482/mailai-saas/actions/workflows/ci.yml)
+<img src="docs/screenshots/dashboard.jpg" alt="Royaa dashboard" width="900">
+
 </div>
+
+---
 
 ## Overview
 
-Support inboxes are full of repetitive questions. Royaa connects to a company's Gmail / Outlook (or any IMAP mailbox), classifies each incoming email, drafts a reply from the company's **own knowledge base** (PDF, DOCX, XLSX, TXT), and then decides what to do based on the model's confidence:
+Small businesses answer the same questions all day: prices, delivery times, opening hours, order changes, often in more than one language and on more than one app. **Royaa** is a multi-tenant SaaS that connects to a business's inbox and messaging channels, drafts each reply from that business's own documents, and then either sends it or holds it for review, depending on how confident the AI is and the reply mode the owner chose.
 
-| Confidence | Action |
-|---|---|
-| ≥ threshold (default 80%) | Reply is sent automatically |
-| 40 – 79% | Held for human review (edit, then send) |
-| < 40% | Escalated to a human |
-
-Each company is an isolated tenant with its own mailbox, knowledge base, settings, billing plan and notifications.
+Each company is an isolated workspace with its own channels, knowledge base, reply settings, plan, usage and notifications. A separate admin console runs the platform: accounts, revenue, AI providers and system email.
 
 ## Features
 
-- **Gmail & Outlook OAuth** (XOAUTH2 IMAP/SMTP, encrypted tokens with auto-refresh) plus manual IMAP/SMTP with app passwords
-- **Knowledge-base grounded replies** — upload PDF / DOCX / XLSX / TXT; text is extracted and injected into the prompt
-- **Language detection** — replies in the sender's language (Arabic, English, French), with Arabic RTL support
-- **Confidence-based routing** — auto-send, human review or escalation
-- **Dashboard & inbox** — stats and charts, filter, edit AI reply, send, escalate
-- **Subscriptions** — Stripe and PayPal with auto-renewal, webhooks, trial limits and monthly usage reset
-- **Email verification (OTP), password reset, social sign-in**
-- **Admin panel**, in-app notifications and a WhatsApp integration module
-- **Security** — bcrypt passwords, JWT, Fernet-encrypted credentials and OAuth tokens
+### Channels
+- **Email**: one-click **Gmail** and **Outlook** sign-in (OAuth 2.0, XOAUTH2 IMAP/SMTP, refresh tokens encrypted and renewed automatically), or any IMAP/SMTP mailbox with an app password, checked before it is saved.
+- **WhatsApp Cloud API**: one-click **Embedded Signup** when a Meta app is configured, otherwise a guided manual setup.
+- **Messenger and Instagram** DMs through a connected Facebook Page.
+- **Inbox health**: when a mailbox stops accepting the saved login, the owner gets an in-app alert and an email with a reconnect button.
+
+### AI replies
+- Replies grounded in the company's **knowledge base**: PDF, DOCX, XLSX and TXT. Large knowledge bases are trimmed to the most relevant passages.
+- **Arabic, English and French**: the sender's language is detected; owners can force a reply language and add custom instructions.
+- **Pluggable providers**: Groq, Google Gemini, Anthropic and DeepSeek. The admin picks the active provider, a fallback and the model, and can test the connection. Keys are stored encrypted.
+- **Failure alerts**: the admin is emailed after repeated consecutive provider failures, and the alert clears on the next success.
+
+### Review and routing
+| Reply mode | Behaviour |
+|---|---|
+| **Smart Auto** | Sends replies the AI is confident about; everything else waits for review |
+| **Full Auto** | Sends every reply except escalations |
+| **Review All** | Nothing is sent without the owner's approval |
+
+Messages scored below 40% confidence are always escalated to a human, whatever the mode. The inbox lets owners edit, regenerate, send, escalate or delete each draft. Once a workspace reaches its monthly limit, new messages are kept for review instead of being dropped.
+
+### Billing and subscriptions
+- **Stripe** Checkout subscriptions (monthly or yearly, promotion codes), **prorated** upgrades and downgrades on the existing subscription, and the Stripe **Customer Portal** for cards and invoices.
+- **PayPal** subscriptions, plus a one-time payment that buys 30 days.
+- **Cancel at period end** with a short reason survey and a targeted alternative (a cheaper plan, help with setup or the knowledge base), plus one-click **resume** before the period ends.
+- **Webhooks** keep plans in sync: `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated` and `customer.subscription.deleted`.
+- An expired trial moves to the **Free plan** instead of locking the account.
+
+### Activation and lifecycle
+- An onboarding flow, a four-step setup checklist and a **"Try the AI"** box for testing replies before connecting a channel.
+- A context-aware banner: payment failed, inbox disconnected, cancellation scheduled, usage at 80%, trial days left.
+- Lifecycle emails sent once each: welcome, trial ending, trial ended, usage warning, plan ended and billing notices.
+
+### Admin console
+- **Overview**: MRR, revenue collected, trial-to-paid rate, 30-day churn, active accounts, the activation funnel, cancellation reasons, 30-day sign-ups and plan mix.
+- **Needs attention**: failed payments, disconnected inboxes and trials ending soon, each one click from a filtered list.
+- **Companies**: server-side search, plan and status filters, CSV export, and a per-company panel to grant a plan for N months, extend a trial, change the monthly limit, reset usage, suspend or delete.
+- **Payments** approval, in-app **announcements** by plan, **AI provider** routing and **system SMTP** settings.
+
+## Screenshots
+
+| Landing page | Inbox review |
+|---|---|
+| <img src="docs/screenshots/landing.jpg" alt="Landing page" width="440"> | <img src="docs/screenshots/inbox-review.jpg" alt="Reviewing an AI draft in Arabic" width="440"> |
+| **Billing** | **Admin console** |
+| <img src="docs/screenshots/billing.jpg" alt="Billing and plans" width="440"> | <img src="docs/screenshots/admin-overview.jpg" alt="Admin overview" width="440"> |
+
+<sub>Screenshots use fictional demo data.</sub>
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Channels
+        E["Email<br/>Gmail · Outlook · IMAP"]
+        W[WhatsApp]
+        M[Messenger]
+        I[Instagram]
+    end
+    E -->|polled every 60 s| P[Message pipeline]
+    W & M & I -->|Meta webhook| P
+    P --> L[Detect language]
+    L --> K[Select relevant knowledge]
+    K --> AI["Active AI provider<br/>(fallback on failure)"]
+    AI --> C{"Confidence<br/>+ reply mode"}
+    C -->|confident| S[Send automatically]
+    C -->|unsure| R[Review queue]
+    C -->|below 40%| X[Escalate to a human]
+```
+
+### Subscription lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Trial: sign up (14 days of Pro, no card)
+    Trial --> Paid: choose a plan
+    Trial --> Free: trial ends
+    Paid --> Cancelling: cancel (access kept)
+    Cancelling --> Paid: resume
+    Cancelling --> Free: period ends
+    Paid --> PaymentFailed: card declined
+    PaymentFailed --> Paid: payment recovered
+    PaymentFailed --> Free: retries exhausted
+    Free --> Paid: upgrade
+```
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    U[Browser<br/>React + Vite] -->|HTTPS| N[Nginx]
-    N --> A[FastAPI]
+flowchart TB
+    B["Browser<br/>React 19 + Vite"] --> N["Nginx<br/>TLS · static files"]
+    N -->|/api| A["FastAPI<br/>Uvicorn workers"]
     A --> DB[(PostgreSQL)]
-    S[APScheduler<br/>poll every 60s] --> IMAP[Gmail / Outlook / IMAP]
-    S --> AI[AI service<br/>Groq LLaMA 3.3 70B]
-    KB[(Company knowledge base)] --> AI
-    AI --> D{Confidence}
-    D -->|high| SMTP[Send via SMTP / OAuth]
-    D -->|medium| R[Human review queue]
-    D -->|low| E[Escalate]
-    A <--> P[Stripe · PayPal]
-    A <--> O[Google · Microsoft OAuth]
+    A --- J["Background jobs (APScheduler, one worker)<br/>inbox polling · lifecycle emails · monthly reset"]
+    A <--> PAY[Stripe · PayPal]
+    A <--> OA[Google · Microsoft OAuth]
+    A <--> META[Meta Graph API]
+    A <--> LLM[Groq · Gemini · Anthropic · DeepSeek]
+    A --> MAIL[System SMTP]
 ```
-
-## AI Pipeline
-
-```
-Incoming email (IMAP poll) → detect language → load company knowledge base
-  → LLaMA 3.3 70B (Groq) → reply + confidence (0-100) + category
-  → apply threshold → auto-send | human review | escalate
-```
-
-## Tech Stack
 
 | Area | Tools |
 |---|---|
-| Backend | Python, FastAPI, SQLAlchemy 2, Pydantic v2, APScheduler |
-| AI | Groq API (LLaMA 3.3 70B), langdetect |
-| Data | PostgreSQL 15 |
-| Frontend | React 19, Vite, React Router, Chart.js |
-| Payments | Stripe, PayPal subscriptions |
-| Auth / security | JWT, bcrypt, Fernet encryption, OAuth 2.0 |
-| Infra | Docker Compose, Nginx |
+| Backend | Python 3.11, FastAPI, SQLAlchemy 2, Pydantic v2, APScheduler, Uvicorn |
+| AI | Groq, Google Gemini, Anthropic, DeepSeek; langdetect |
+| Data | PostgreSQL 15 (SQLite works for local development and tests) |
+| Frontend | React 19, Vite 8, Chart.js |
+| Payments | Stripe (Checkout, Billing, Customer Portal), PayPal |
+| Channels | IMAP/SMTP with XOAUTH2, Meta Graph API (WhatsApp, Messenger, Instagram) |
+| Security | bcrypt, JWT, Fernet encryption, signed OAuth state, webhook signature checks |
+| Infrastructure | Docker Compose, Nginx, Let's Encrypt, GitHub Actions |
 
-## Getting Started
+## Plans
+
+| Plan | Price | AI messages / month | Knowledge files | Channels |
+|---|---|---|---|---|
+| Free | $0 | 50 | 1 | Email |
+| Free trial | $0 for 14 days | 200 | 5 | Every channel |
+| Starter | $9 / month | 500 | 5 | Email, WhatsApp |
+| **Pro** | **$24 / month** | 2,500 | Unlimited | Email, WhatsApp, Messenger, Instagram |
+| Business | $59 / month | 10,000 | Unlimited | Everything in Pro |
+
+Yearly prices are $90, $240 and $590 (two months free). Plans are defined in [`backend/app/payments/router.py`](backend/app/payments/router.py); charges use the Stripe and PayPal price IDs you configure. Usage resets on the 1st of each month.
+
+## Quick start
+
+**Requirements:** Docker with Compose, Node.js 22 or later (to build the frontend).
 
 ```bash
-git clone https://github.com/mosab3482/mailai-saas.git
-cd mailai-saas
-cp .env.example .env        # fill in your own keys (never commit .env)
-docker compose up -d --build
+git clone https://github.com/mosab3482/royaa.git
+cd royaa
+cp .env.example .env            # then fill in your own values; never commit .env
 
+# Build the frontend once: the Nginx container serves frontend-react/dist
+cd frontend-react && npm ci && npm run build && cd ..
+
+docker compose up -d --build
 curl http://localhost:8000/api/health
 ```
 
-Generate the secrets you need:
+Open <http://localhost>. Generate the secrets with:
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"                          # SECRET_KEY / ADMIN_SECRET_KEY
+python -c "import secrets; print(secrets.token_urlsafe(48))"                               # SECRET_KEY, ADMIN_SECRET_KEY
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # ENCRYPTION_KEY
 ```
 
-### Environment variables
+Create the first admin account, then sign in at `/admin`:
 
-See [`.env.example`](.env.example) for the full list. Main groups:
+```bash
+curl -X POST http://localhost:8000/api/admin/create-first-admin \
+  -H "Content-Type: application/json" \
+  -d '{"email": "admin@example.com", "password": "<strong password>", "secret": "<ADMIN_SECRET_KEY>"}'
+```
 
-| Group | Variables |
-|---|---|
-| Core | `DATABASE_URL`, `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `FRONTEND_URL` |
-| AI | `GROQ_API_KEY` |
-| WhatsApp | `WHATSAPP_VERIFY_TOKEN` (required; must match the token entered in the Meta portal) |
-| OAuth | `GOOGLE_CLIENT_ID/SECRET`, `MICROSOFT_CLIENT_ID/SECRET` |
-| Billing | `STRIPE_*`, `PAYPAL_*` |
-| System email | `SYSTEM_SMTP_*` |
+### Local development
 
-> ⚠️ Never commit real keys. Use `.env` locally (git-ignored) and your host's secret manager in production.
+```bash
+# Backend (http://localhost:8000, interactive docs at /docs)
+cd backend
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp ../.env.example .env                                # settings are read from backend/.env
+# For a quick local run without Postgres, set: DATABASE_URL=sqlite:///./royaa.db
+uvicorn app.main:app --reload
 
-## API Reference
+# Frontend (http://localhost:5173; /api is proxied to port 8000)
+cd frontend-react
+npm install
+npm run dev
+```
 
-Interactive docs are served by FastAPI at `/docs` when the API is running.
+## Configuration
 
+Every setting is documented in [`.env.example`](.env.example). System SMTP and AI provider keys can also be set from the admin console, where they take precedence over the environment.
 
-### Auth
-| Method | Endpoint | Description |
+| Group | Variables | Notes |
 |---|---|---|
-| POST | `/api/auth/register` | Create account + send verification email |
-| POST | `/api/auth/login` | Login with email/password |
-| POST | `/api/auth/verify-email` | Verify OTP code |
-| POST | `/api/auth/resend-verification` | Resend OTP |
-| POST | `/api/auth/forgot-password` | Send reset link |
-| POST | `/api/auth/reset-password` | Reset with token |
-| GET | `/api/auth/me` | Get current company profile |
+| Core | `DATABASE_URL`, `POSTGRES_PASSWORD`, `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `FRONTEND_URL`, `POLL_INTERVAL` | Use long random secrets; `ENCRYPTION_KEY` must stay the same across restarts |
+| AI | `GROQ_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY` | Optional here: keys saved in **Admin → AI providers** win |
+| Stripe | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`, `STRIPE_PRICE_*_YEARLY` | Use `price_…` IDs; yearly prices are optional |
+| PayPal | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_PLAN_*` | Without `PAYPAL_WEBHOOK_ID`, webhooks are ignored |
+| Mailbox OAuth | `GOOGLE_CLIENT_ID/SECRET`, `MICROSOFT_CLIENT_ID/SECRET`, `OAUTH_REDIRECT_BASE` | Sign-in buttons only appear when configured |
+| Meta | `WHATSAPP_VERIFY_TOKEN`, `META_APP_ID`, `META_APP_SECRET`, `META_ES_CONFIG_ID`, `META_PAGES_CONFIG_ID`, `META_GRAPH_VERSION` | `META_APP_SECRET` also verifies webhook signatures |
+| System email | `SYSTEM_SMTP_HOST`, `SYSTEM_SMTP_PORT`, `SYSTEM_SMTP_USER`, `SYSTEM_SMTP_PASSWORD` | Verification codes, lifecycle and billing emails |
 
-### OAuth (Email Connection + Social Login)
-| Method | Endpoint | Description |
+### Integration endpoints
+
+| Service | Set this up | Value |
 |---|---|---|
-| GET | `/api/oauth/providers` | List configured providers |
-| GET | `/api/oauth/{provider}/authorize` | Connect email (dashboard) |
-| GET | `/api/oauth/{provider}/authorize-social` | Social login (register page) |
-| GET | `/api/oauth/{provider}/callback` | OAuth callback handler |
-| DELETE | `/api/oauth/disconnect` | Disconnect email OAuth |
+| Stripe webhook | Developers → Webhooks | `https://<domain>/api/billing/stripe-webhook` with the four events listed above |
+| Stripe portal | Settings → Billing → Customer portal | Turn it on; under retries, choose "cancel the subscription" when all retries fail |
+| PayPal webhook | developer.paypal.com → your app → Webhooks | `https://<domain>/api/billing/paypal-webhook` |
+| Google OAuth | Cloud Console → Credentials → OAuth client (Web) | Redirect URI `https://<domain>/api/oauth/google/callback` |
+| Microsoft OAuth | Azure → App registrations | Redirect URI `https://<domain>/api/oauth/microsoft/callback`; permissions `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access` |
+| Meta webhook | Meta app → Webhooks (WhatsApp, Messenger, Instagram) | `https://<domain>/api/whatsapp/webhook`, verify token = `WHATSAPP_VERIFY_TOKEN` |
 
-### Dashboard & Inbox
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/dashboard/stats` | Full dashboard stats |
-| GET | `/api/emails` | List emails (paginated, filterable) |
-| GET | `/api/emails/{id}` | Get email + replies |
-| PATCH | `/api/emails/{id}/reply` | Update/edit reply |
-| POST | `/api/emails/{id}/send` | Send reply via SMTP |
-| POST | `/api/emails/{id}/escalate` | Escalate to human |
-| DELETE | `/api/emails/{id}` | Delete email |
+Signed in as an admin, `GET /api/oauth/debug` shows the exact redirect URIs the server expects.
 
-### Knowledge Base
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/knowledge-base` | List files + sizes |
-| POST | `/api/knowledge-base/upload` | Upload PDF/DOCX/XLSX/TXT |
-| GET | `/api/knowledge-base/{id}` | Get full file content |
-| DELETE | `/api/knowledge-base/{id}` | Delete file |
+## Going live
 
-### AI
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/ai/test-reply` | Test AI reply (onboarding) |
-| GET | `/api/ai/kb-debug` | Debug what AI sees from KB |
-| GET | `/api/ai/kb-preview` | Full KB text preview |
+- [ ] Replace every `change_me` value: `SECRET_KEY`, `ADMIN_SECRET_KEY`, `ENCRYPTION_KEY`, `POSTGRES_PASSWORD`.
+- [ ] Serve over HTTPS: `docker-compose.production.yml` and `nginx.production.conf` expect Let's Encrypt certificates in `/etc/letsencrypt`.
+- [ ] Create Stripe prices ($9, $24 and $59 monthly, and the yearly ones if offered), add the webhook and enable the Customer Portal.
+- [ ] Switch PayPal to `PAYPAL_MODE=live` with live plans and a webhook ID.
+- [ ] **Gmail:** the `https://mail.google.com/` scope is restricted. In Testing mode only listed test users can connect, and their tokens expire after 7 days. Public launch needs Google's verification and a CASA security assessment.
+- [ ] **Meta:** register the app as a Tech Provider and complete App Review for the WhatsApp, Messenger and Instagram permissions.
+- [ ] Use AI provider plans that don't train on API data, as the privacy policy promises (Google's Limited Use policy requires this for Gmail data).
+- [ ] Configure system SMTP, database backups and monitoring; have a lawyer review `privacy.html` and `terms.html`.
 
-### Settings
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/settings` | Get all settings |
-| PUT | `/api/settings/profile` | Update company profile |
-| PUT | `/api/settings/email-connection` | Save IMAP/SMTP (manual) |
-| POST | `/api/settings/test-connection` | Test IMAP connection |
-| PUT | `/api/settings/ai-config` | Update AI config |
-| POST | `/api/settings/complete-onboarding` | Mark onboarding done |
-
-### Billing
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/billing` | Get plan + payment history |
-| POST | `/api/billing/create-stripe-session` | Stripe checkout (auto-renewal) |
-| POST | `/api/billing/confirm-stripe-payment` | Confirm after redirect |
-| POST | `/api/billing/stripe-webhook` | Stripe renewal webhook |
-| POST | `/api/billing/create-paypal-subscription` | PayPal subscription |
-| POST | `/api/billing/activate-paypal-subscription` | Activate after approval |
-| POST | `/api/billing/paypal-webhook` | PayPal renewal webhook |
-
-### Notifications
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/notifications` | List notifications |
-| PATCH | `/api/notifications/read-all` | Mark all as read |
-
-## Email Connection Methods
-
-### Method 1: OAuth (Recommended — No password stored)
-- Gmail → Connect Gmail button → Google OAuth → XOAUTH2 IMAP/SMTP
-- Outlook → Connect Outlook → Microsoft OAuth → XOAUTH2 IMAP/SMTP
-- Tokens are encrypted and stored in DB; refresh automatically
-
-### Method 2: Manual (App Passwords)
-- Gmail: Enable 2FA → Generate App Password → Enter in settings
-- Yahoo: Account Security → App Passwords → Generate
-- Any IMAP server: Enter host/user/password directly
-
-## Billing Plans
-
-| Plan | Price | Emails/Month | KB Files |
-|---|---|---|---|
-| Free Trial | $0 / 14 days | 100 | 1 |
-| Basic | $29/month | 500 | 10 |
-| Pro | $79/month | Unlimited | Unlimited |
-
-Both Stripe (card) and PayPal (subscription) auto-renew monthly.
-Monthly email counter resets automatically on the 1st of each month.
-
-## Tests
+## Testing
 
 ```bash
 cd backend
 pip install -r requirements.txt pytest httpx
-pytest
+pytest -q
 ```
 
-Tests cover language detection, credential encryption and WhatsApp webhook verification. CI also builds the React frontend.
+The tests cover language detection, credential encryption and WhatsApp webhook verification. On every push and pull request, [GitHub Actions](.github/workflows/ci.yml) runs them and builds the frontend.
 
-## Production checklist
+## Security and privacy
 
-- [ ] `PAYPAL_MODE=live` with live credentials
-- [ ] `STRIPE_WEBHOOK_SECRET` configured
-- [ ] Strong random `SECRET_KEY` / `ADMIN_SECRET_KEY` / `ENCRYPTION_KEY`
-- [ ] `FRONTEND_URL` and OAuth redirect URIs set to the real domain
-- [ ] HTTPS (nginx + TLS) and database backups
+- Passwords hashed with **bcrypt**; JWTs for companies and admins with separate secrets.
+- Mailbox passwords, OAuth refresh tokens, Meta tokens and AI keys encrypted at rest with **Fernet**.
+- OAuth `state` is signed and bound to the provider; webhooks are verified (Stripe signatures, PayPal webhook ID, Meta `X-Hub-Signature-256` when `META_APP_SECRET` is set, constant-time verify token).
+- OAuth diagnostics and scheduler controls are admin-only; knowledge-base debugging and connection tests require a signed-in user.
+- Customers can disconnect channels, cancel, and **delete their account and data** themselves from Settings.
+- Public [privacy policy](frontend-react/public/privacy.html) and [terms of service](frontend-react/public/terms.html), including the Google API Limited Use disclosure and Meta data-deletion instructions.
+
+## API overview
+
+Interactive documentation is served at `/docs` while the API is running. Main groups:
+
+| Prefix | Purpose |
+|---|---|
+| `/api/auth` | Register, log in, email verification, password reset |
+| `/api/account` | Account summary, Try the AI, change password, delete account |
+| `/api/settings` | Workspace profile, mailbox connection and test, AI settings, onboarding |
+| `/api/oauth` | Gmail and Outlook sign-in, callback, disconnect |
+| `/api/emails` | Inbox: list, view, edit, regenerate, send, escalate, delete |
+| `/api/whatsapp` | WhatsApp, Messenger and Instagram: setup, Embedded Signup, pages, messages, webhook |
+| `/api/knowledge-base` | Upload, list, view and delete knowledge files |
+| `/api/billing` | Plans, Stripe and PayPal checkout, cancel, resume, customer portal, webhooks |
+| `/api/dashboard`, `/api/notifications` | Dashboard statistics, in-app notifications |
+| `/api/admin` | Stats, companies, CSV export, payments, announcements, AI providers, system settings |
+
+## Project structure
+
+```
+royaa/
+├── backend/
+│   ├── app/
+│   │   ├── admin/          # admin console API
+│   │   ├── auth/           # sign-up, login, JWT, email verification
+│   │   ├── companies/      # workspace settings and mailbox connection
+│   │   ├── knowledge/      # knowledge base uploads and text extraction
+│   │   ├── notifications/  # in-app notifications
+│   │   ├── oauth/          # Gmail and Outlook sign-in
+│   │   ├── payments/       # plans, Stripe, PayPal, cancel and resume, webhooks
+│   │   ├── routers/        # inbox, dashboard, account, AI test
+│   │   ├── services/       # AI providers, IMAP/SMTP, scheduler, lifecycle, system emails
+│   │   ├── utils/          # encryption, language detection
+│   │   ├── whatsapp/       # WhatsApp, Messenger and Instagram (Meta Graph API)
+│   │   ├── config.py       # settings read from the environment
+│   │   ├── models.py       # SQLAlchemy models
+│   │   └── main.py         # FastAPI app and startup
+│   ├── tests/
+│   └── Dockerfile
+├── frontend-react/
+│   ├── public/             # privacy.html, terms.html, icons
+│   └── src/                # pages, components, shared helpers
+├── branding/               # logo and icon sources
+├── docs/screenshots/
+├── docker-compose.yml              # local stack
+├── docker-compose.production.yml   # production stack with TLS
+├── nginx.conf / nginx.production.conf
+└── .env.example
+```
 
 ## Author
 
