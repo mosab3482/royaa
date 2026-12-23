@@ -18,3 +18,15 @@ postgres_data/
 !.env.example
 node_modules/
 *.log
+
+# Claude Code plugin copies. The plugins live in ~/.claude/plugins (user scope),
+# so they load in every project; local copies here must never be committed.
+/caveman/
+/humanizer/
+/impeccable/
+/marketingskills/
+/mattpocock/
+/superpowers-dev/
+/taste-skill/
+/thedotmack/
+/ui-ux-pro-max-skill/
